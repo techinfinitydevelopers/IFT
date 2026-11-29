@@ -15,7 +15,7 @@ from django.contrib.auth.models import User
 from students.models import IdeaSubmission, Student, School
 from ai_assistant.models import AIEvaluation
 from accounts.models import UserProfile, JuryProfile
-from accounts.emails import send_onboard_credentials, send_password_reset_by_admin
+from accounts.emails import send_onboard_credentials, send_password_reset_by_admin, last_email_error
 from admins.models import EvaluatorAssignment
 
 # In-memory progress tracker (works for single-server/SQLite setup)
@@ -2201,7 +2201,7 @@ def reset_student_password(request, student_id):
     student.user.set_password(temp_password)
     if not send_password_reset_by_admin(student.user, temp_password, 'Student'):
         return JsonResponse({'success': False,
-                             'message': f'Email to {student.user.email} FAILED to send. Password was NOT changed. Try again later or check the email service.'},
+                             'message': f'Email to {student.user.email} FAILED to send. Password was NOT changed. Reason: {last_email_error() or "unknown"}'},
                             status=502)
     student.user.save(update_fields=['password'])
 
@@ -2802,7 +2802,7 @@ def reset_school_password(request, school_id):
     school.user.set_password(temp_password)
     if not send_password_reset_by_admin(school.user, temp_password, 'School'):
         return JsonResponse({'success': False,
-                             'message': f'Email to {school.user.email} FAILED to send. Password was NOT changed. Try again later or check the email service.'},
+                             'message': f'Email to {school.user.email} FAILED to send. Password was NOT changed. Reason: {last_email_error() or "unknown"}'},
                             status=502)
     school.user.save(update_fields=['password'])
 

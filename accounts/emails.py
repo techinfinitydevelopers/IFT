@@ -1,8 +1,19 @@
+import threading
+
 from django.conf import settings
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string, TemplateDoesNotExist
 from django.utils.html import strip_tags
+
+
+# Last send error for the current thread, so callers (e.g. the admin reset
+# button) can show WHY a send failed instead of a generic message.
+_last = threading.local()
+
+
+def last_email_error():
+    return getattr(_last, 'error', '') or ''
 
 
 def _base_context():
@@ -36,6 +47,7 @@ def send_branded_email(subject, to, template, context=None, attachments=None):
     html_message = render_to_string(template, ctx)
     text_message = strip_tags(html_message)
 
+    _last.error = ''
     try:
         email = EmailMultiAlternatives(subject, text_message, settings.DEFAULT_FROM_EMAIL, recipients)
         email.attach_alternative(html_message, 'text/html')
@@ -45,6 +57,7 @@ def send_branded_email(subject, to, template, context=None, attachments=None):
         print(f"[EMAIL] Sent '{subject}' to {recipients}, result={result}")
         return result
     except Exception as e:
+        _last.error = str(e)[:300]
         print(f"[EMAIL] Failed to send '{subject}' to {recipients}: {e}")
         import traceback
         traceback.print_exc()
