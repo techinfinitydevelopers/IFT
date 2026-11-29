@@ -2196,9 +2196,14 @@ def reset_student_password(request, student_id):
 
     student = get_object_or_404(Student, id=student_id)
     temp_password = secrets.token_urlsafe(8)
+    # Email first; only persist the new password if the email really went out,
+    # otherwise the student would be locked out of a password they never got.
     student.user.set_password(temp_password)
+    if not send_password_reset_by_admin(student.user, temp_password, 'Student'):
+        return JsonResponse({'success': False,
+                             'message': f'Email to {student.user.email} FAILED to send. Password was NOT changed. Try again later or check the email service.'},
+                            status=502)
     student.user.save(update_fields=['password'])
-    send_password_reset_by_admin(student.user, temp_password, 'Student')
 
     return JsonResponse({'success': True, 'message': f'New password sent to {student.user.email}.'})
 
@@ -2795,8 +2800,11 @@ def reset_school_password(request, school_id):
 
     temp_password = secrets.token_urlsafe(8)
     school.user.set_password(temp_password)
+    if not send_password_reset_by_admin(school.user, temp_password, 'School'):
+        return JsonResponse({'success': False,
+                             'message': f'Email to {school.user.email} FAILED to send. Password was NOT changed. Try again later or check the email service.'},
+                            status=502)
     school.user.save(update_fields=['password'])
-    send_password_reset_by_admin(school.user, temp_password, 'School')
 
     return JsonResponse({'success': True, 'message': f'New password sent to {school.user.email}.'})
 
