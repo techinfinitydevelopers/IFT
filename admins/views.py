@@ -914,51 +914,46 @@ def rankings_view(request):
     
     from students.models import TeamMembership
 
+    # Bulk-load jury assignments + team leaders (was 2 queries PER idea -> page took minutes)
+    top_400_list = list(top_400_evaluations)
+    normal_list = list(normal_evaluations)
+    all_evals = top_400_list + normal_list
+    sub_ids = [e.submission_id for e in all_evals]
+    student_ids = [e.submission.student_id for e in all_evals]
+
+    assignment_by_sub = {}
+    for a in EvaluatorAssignment.objects.filter(submission_id__in=sub_ids, status='evaluated'):
+        assignment_by_sub.setdefault(a.submission_id, a)   # model ordering -> same row .first() gave
+    team_by_student = {}
+    for m in TeamMembership.objects.filter(student_id__in=student_ids, role='leader').select_related('team'):
+        team_by_student.setdefault(m.student_id, m.team.name)
+
     def get_team_name(student):
-        membership = TeamMembership.objects.filter(student=student, role='leader').select_related('team').first()
-        if membership:
-            return membership.team.name
-        return student.user.get_full_name() or student.user.username
+        return team_by_student.get(student.id) or student.user.get_full_name() or student.user.username
 
-    top_400_data = []
-    for e in top_400_evaluations:
+    def row(e):
         t = e.submission.title or e.submission.q3_solution_simple or e.submission.q2_exact_problem or 'Untitled'
-        eval_assignment = EvaluatorAssignment.objects.filter(submission_id=e.submission.id, status='evaluated').first()
-        evaluator_score = eval_assignment.score if eval_assignment else None
-        is_shortlisted = eval_assignment.is_shortlisted if eval_assignment else False
-        top_400_data.append({
-            'rank': e.rank,
+        eval_assignment = assignment_by_sub.get(e.submission_id)
+        return {
             'score': e.final_score,
-            'evaluator_score': evaluator_score,
-            'is_shortlisted': is_shortlisted,
+            'evaluator_score': eval_assignment.score if eval_assignment else None,
+            'is_shortlisted': eval_assignment.is_shortlisted if eval_assignment else False,
             'title': (t[:30] + '..') if len(t) > 30 else t,
             'name': get_team_name(e.submission.student),
             'id': e.submission.id
-        })
+        }
 
-    normal_data = []
-    for e in normal_evaluations:
-        t = e.submission.title or e.submission.q3_solution_simple or e.submission.q2_exact_problem or 'Untitled'
-        eval_assignment = EvaluatorAssignment.objects.filter(submission_id=e.submission.id, status='evaluated').first()
-        evaluator_score = eval_assignment.score if eval_assignment else None
-        is_shortlisted = eval_assignment.is_shortlisted if eval_assignment else False
-        normal_data.append({
-            'score': e.final_score,
-            'evaluator_score': evaluator_score,
-            'is_shortlisted': is_shortlisted,
-            'title': (t[:30] + '..') if len(t) > 30 else t,
-            'name': get_team_name(e.submission.student),
-            'id': e.submission.id
-        })
-    
+    top_400_data = [{'rank': e.rank, **row(e)} for e in top_400_list]
+    normal_data = [row(e) for e in normal_list]
+
     from admins.models import ResultsRelease
     rel = ResultsRelease.load()
     context = {
         'top_400_evaluations': top_400_data,
         'normal_evaluations': normal_data,
         'total_evaluated': AIEvaluation.objects.count(),
-        'top_400_count': top_400_evaluations.count(),
-        'normal_count': normal_evaluations.count(),
+        'top_400_count': len(top_400_list),
+        'normal_count': len(normal_list),
         'pending_count': IdeaSubmission.objects.filter(status='submitted').exclude(ai_evaluation__isnull=False).count(),
         'results_published': rel.is_published,
         'results_published_at': rel.published_at,
