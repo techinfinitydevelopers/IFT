@@ -5,6 +5,8 @@ import base64
 import os
 from django.conf import settings
 
+MAX_VIDEO_MB = 14  # raw size; base64 must stay under the provider's 20MB body limit
+
 
 class OpenRouterClient:
     """Client for interacting with OpenRouter API with Vision support"""
@@ -175,10 +177,11 @@ class OpenRouterClient:
                 if not video_mime:
                     raise ValueError(f"Unsupported video format: {ext}. Supported: mp4, webm, mov, mpeg")
 
-                # Check file size (max 200MB for large competition videos)
+                # Provider rejects request bodies > 20,000,000 bytes; base64 adds ~33%,
+                # so skip larger videos instead of loading/uploading them for nothing.
                 file_size_mb = os.path.getsize(video_path) / (1024 * 1024)
-                if file_size_mb > 200:
-                    raise ValueError(f"Video too large ({file_size_mb:.1f}MB). Max allowed: 200MB")
+                if file_size_mb > MAX_VIDEO_MB:
+                    raise ValueError(f"Video too large for AI analysis ({file_size_mb:.1f}MB, max {MAX_VIDEO_MB}MB)")
 
                 # Read and encode video
                 with open(video_path, 'rb') as f:

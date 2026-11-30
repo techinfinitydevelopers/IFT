@@ -321,7 +321,8 @@ Return JSON:
         # Merge Gemini video analyses into file_summaries
         file_summaries = ai_data.get('file_summaries', {})
         inconsistency_reasons = ai_data.get('inconsistency_reasons', [])
-        is_consistent = ai_data.get('is_consistent', True)
+        # AI sometimes returns "is_consistent": null -> column is NOT NULL
+        is_consistent = ai_data.get('is_consistent') is not False
         
         for video_result in video_analyses:
             filename = video_result.get('filename', 'video')

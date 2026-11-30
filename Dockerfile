@@ -36,4 +36,4 @@ EXPOSE 8000
 # in-memory dict shared by the rankings bulk-upload and batch-evaluate progress
 # bars. With 2+ workers the get_progress poll can land on a worker that never
 # saw the task and 404s, so move that state to the DB/cache before scaling up.
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn ift_platform.wsgi --bind 0.0.0.0:8000 --worker-class gthread --workers 1 --threads 8 --timeout 120"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn ift_platform.wsgi --bind 0.0.0.0:8000 --worker-class gthread --workers 3 --threads 8 --timeout 120 --max-requests 500 --max-requests-jitter 50"]
