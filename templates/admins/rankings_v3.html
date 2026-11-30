@@ -787,7 +787,7 @@
                         </button>
                     </form>
                     {% else %}
-                    <form method="post" action="{% url 'admins:release_results' %}" onsubmit="return confirm('Finalize &amp; RELEASE results now?\n\nThis will:\n• freeze the final Top 400 from current scores\n• make ranks visible to all students &amp; schools\n• send Top 400 / Top 100 milestone emails (cannot be undone)\n\nProceed?');" style="margin:0;">
+                    <form method="post" action="{% url 'admins:release_results' %}" onsubmit="return confirm('Finalize &amp; RELEASE results now?\n\nThis will:\n• freeze the final Top 400 from current scores\n• make ranks visible to all students &amp; schools\n• send the Top 400 milestone emails (cannot be undone)\n\nProceed?');" style="margin:0;">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="publish">
                         <button type="submit" class="btn-action btn-success-action">
@@ -798,6 +798,54 @@
                     {% endif %}
                 </div>
             </div>
+
+            {% if results_published %}
+            <!-- Top 100 Release (AI score within the frozen Top 400) -->
+            <div style="border-radius:14px;padding:16px 20px;margin-bottom:24px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;{% if top100_published %}background:#f0fdf4;border:1px solid #bbf7d0;{% else %}background:#f5f3ff;border:1px solid #ddd6fe;{% endif %}">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <span class="material-symbols-outlined" style="font-size:28px;{% if top100_published %}color:#16a34a;{% else %}color:#7c3aed;{% endif %}">military_tech</span>
+                    <div>
+                        <p style="margin:0;font-weight:700;font-size:0.95rem;color:#222;">
+                            {% if top100_published %}Top 100 is LIVE{% else %}Top 100 — not released{% endif %}
+                        </p>
+                        <p style="margin:2px 0 0;font-size:0.8rem;color:#666;">
+                            {% if top100_published %}
+                                {{ top100_count }} ideas marked Top 100. Released on {{ top100_published_at|date:"d M Y, g:i A" }}.
+                            {% else %}
+                                Top 100 = best 100 of the Top 400 by current AI score. Resubmitted: {{ resubmitted_count }} · waiting for re-evaluation: <strong id="pendingReevalCount">{{ pending_reeval_count }}</strong>{% if not top100_unlocked %} · 🔒 locked (TOP100_RELEASE_ENABLED off){% endif %}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    {% if top100_published %}
+                    <form method="post" action="{% url 'admins:release_top100' %}" onsubmit="return confirm('Hide the Top 100 again? (Emails already sent cannot be recalled.)');" style="margin:0;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="unpublish">
+                        <button type="submit" class="btn-action btn-outline-action">
+                            <span class="material-symbols-outlined">visibility_off</span>
+                            Hide Top 100
+                        </button>
+                    </form>
+                    {% else %}
+                    {% if pending_reeval_count %}
+                    <button type="button" onclick="startBatchEvaluate('resubmitted')" class="btn-action btn-amber-action" id="reevalBtn">
+                        <span class="material-symbols-outlined">autorenew</span>
+                        Re-evaluate Resubmitted ({{ pending_reeval_count }})
+                    </button>
+                    {% endif %}
+                    <form method="post" action="{% url 'admins:release_top100' %}" onsubmit="return confirm('RELEASE the Top 100 now?\n\nThis will:\n• take the best 100 of the Top 400 by current AI score\n• show Top 100 to students\n• send Top 100 + School Winner emails (cannot be undone)\n\nProceed?');" style="margin:0;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="publish">
+                        <button type="submit" class="btn-action btn-success-action">
+                            <span class="material-symbols-outlined">campaign</span>
+                            Release Top 100
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
 
             <!-- Stats Cards (6 cols, minimal) -->
             <div class="row g-3 mb-4">
@@ -1070,17 +1118,19 @@ function startBulkUpload() {
 }
 
 /* ── Batch Evaluate ── */
-function startBatchEvaluate() {
+function startBatchEvaluate(mode) {
     document.getElementById('evalBtn').disabled = true;
     document.getElementById('evalBtn').textContent = 'Starting...';
+    var rb = document.getElementById('reevalBtn'); if (rb) rb.disabled = true;
     document.getElementById('evalModal').classList.add('active');
-    document.getElementById('evalProgressText').textContent = 'Starting evaluation...';
+    document.getElementById('evalProgressText').textContent = mode === 'resubmitted' ? 'Re-evaluating resubmitted Top 400 ideas...' : 'Starting evaluation...';
     document.getElementById('evalProgressFill').style.width = '0%';
     document.getElementById('evalErrors').innerHTML = '';
     document.getElementById('evalCloseBtn').style.display = 'none';
 
     var formData = new FormData();
     formData.append('limit', '20');
+    if (mode === 'resubmitted') formData.append('mode', 'resubmitted');
 
     fetch("{% url 'admins:batch_evaluate_async' %}", {
         method: 'POST',

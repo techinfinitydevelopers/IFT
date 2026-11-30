@@ -364,6 +364,11 @@ class ResultsRelease(models.Model):
     published_at = models.DateTimeField(null=True, blank=True)
     published_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
                                      related_name='results_releases')
+    # Separate, later Top 100 release (AI score within the frozen Top 400).
+    top100_published = models.BooleanField(default=False)
+    top100_published_at = models.DateTimeField(null=True, blank=True)
+    top100_published_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                            related_name='top100_releases')
 
     class Meta:
         verbose_name = 'Results Release'
@@ -385,3 +390,9 @@ class ResultsRelease(models.Model):
         """True once results have been released to students/schools."""
         obj = cls.objects.first()
         return bool(obj and obj.is_published)
+
+    @classmethod
+    def top100_live(cls):
+        """True once the Top 100 has been released."""
+        obj = cls.objects.first()
+        return bool(obj and obj.is_published and obj.top100_published)

@@ -947,8 +947,17 @@ def rankings_view(request):
     normal_data = [row(e) for e in normal_list]
 
     from admins.models import ResultsRelease
+    from ai_assistant.evaluator import pending_resubmit_reevaluations
+    from django.conf import settings as _settings
     rel = ResultsRelease.load()
     context = {
+        'top100_published': rel.is_published and rel.top100_published,
+        'top100_published_at': rel.top100_published_at,
+        'top100_count': AIEvaluation.objects.filter(is_top_100=True).count(),
+        'top100_unlocked': getattr(_settings, 'TOP100_RELEASE_ENABLED', False),
+        'resubmitted_count': IdeaSubmission.objects.filter(resubmitted_at__isnull=False,
+                                                           ai_evaluation__is_top_400=True).count(),
+        'pending_reeval_count': pending_resubmit_reevaluations().count() if rel.is_published else 0,
         'top_400_evaluations': top_400_data,
         'normal_evaluations': normal_data,
         'total_evaluated': AIEvaluation.objects.count(),
@@ -968,8 +977,8 @@ def release_results(request):
     """Toggle the Top 400 / rank 'controlled release'.
 
     POST action=publish  -> freeze final rankings, reveal ranks to students &
-                            schools, and send the Top 400 / Top 100 milestone
-                            emails once.
+                            schools, and send the Top 400 emails once. From
+                            then on Top 400 membership is frozen.
     POST action=unpublish-> hide ranks again (safety/testing). Already-sent
                             emails cannot be recalled.
     """
@@ -995,11 +1004,63 @@ def release_results(request):
         rel.published_by = request.user
         rel.save()
         _send_ranking_milestone_emails()
-        messages.success(request, 'Results released — students & schools can now see Top 400 / ranks, and the milestone emails have been sent.')
+        messages.success(request, 'Results released — students & schools can now see Top 400 / ranks, and the Top 400 emails have been sent. The Top 400 list is now frozen.')
     elif action == 'unpublish':
         rel.is_published = False
         rel.save(update_fields=['is_published'])
         messages.success(request, 'Results hidden again — ranks are no longer visible to students/schools. (Emails already sent cannot be recalled.)')
+    return redirect('admins:rankings')
+
+
+@login_required
+@user_passes_test(is_staff_or_superuser)
+def release_top100(request):
+    """Top 100 release — same pattern as the Top 400 release.
+
+    publish:   Top 100 = best 100 of the frozen Top 400 by current AI score
+               (ai_assistant.evaluator.top100_candidates). Marks is_top_100,
+               reveals it, sends Top 100 + School Winner emails once.
+    unpublish: hide the Top 100 again (emails already sent can't be recalled).
+    """
+    from admins.models import ResultsRelease
+    from django.conf import settings as _settings
+    from django.db import transaction
+    from ai_assistant.evaluator import (top100_candidates, pending_resubmit_reevaluations,
+                                        _send_top100_milestone_emails)
+    from students.idea_window import resubmit_window_open
+    if request.method != 'POST':
+        return redirect('admins:rankings')
+    rel = ResultsRelease.load()
+    action = request.POST.get('action')
+    if action == 'publish':
+        blockers = []
+        if not getattr(_settings, 'TOP100_RELEASE_ENABLED', False):
+            blockers.append('Top 100 release is LOCKED — enable TOP100_RELEASE_ENABLED on the server.')
+        if not rel.is_published:
+            blockers.append('Release the Top 400 first.')
+        if resubmit_window_open():
+            blockers.append('The Top 400 resubmit window is still open — wait until it closes.')
+        pending = pending_resubmit_reevaluations().count()
+        if pending:
+            blockers.append(f'{pending} resubmitted idea(s) are not re-evaluated yet — click "Re-evaluate Resubmitted" first.')
+        if blockers:
+            messages.error(request, '🔒 Top 100 NOT released. ' + ' '.join(blockers) + ' Nothing was changed and no emails were sent.')
+            return redirect('admins:rankings')
+
+        winners = top100_candidates()
+        with transaction.atomic():
+            AIEvaluation.objects.filter(is_top_100=True).update(is_top_100=False)
+            AIEvaluation.objects.filter(id__in=[e.id for e in winners]).update(is_top_100=True)
+            rel.top100_published = True
+            rel.top100_published_at = timezone.now()
+            rel.top100_published_by = request.user
+            rel.save(update_fields=['top100_published', 'top100_published_at', 'top100_published_by'])
+        _send_top100_milestone_emails()
+        messages.success(request, f'Top 100 released — {len(winners)} ideas marked Top 100, visible to students, and the Top 100 / School Winner emails have been sent.')
+    elif action == 'unpublish':
+        rel.top100_published = False
+        rel.save(update_fields=['top100_published'])
+        messages.success(request, 'Top 100 hidden again. (Emails already sent cannot be recalled.)')
     return redirect('admins:rankings')
 
 
@@ -1283,11 +1344,20 @@ def batch_evaluate_async(request):
         return JsonResponse({'error': 'POST required'}, status=405)
 
     limit = int(request.POST.get('limit', 20))
+    # mode=resubmitted: re-evaluate Top 400 ideas resubmitted after their last
+    # evaluation, with FRESH scores (not min(old, new)); flags are preserved.
+    resubmit_mode = request.POST.get('mode') == 'resubmitted'
 
-    submissions = list(
-        IdeaSubmission.objects.filter(status='submitted')
-        .exclude(ai_evaluation__isnull=False)[:limit]
-    )
+    if resubmit_mode:
+        from ai_assistant.evaluator import pending_resubmit_reevaluations
+        submissions = [e.submission for e in pending_resubmit_reevaluations()[:limit]]
+        if not submissions:
+            return JsonResponse({'error': 'No resubmitted ideas are waiting for re-evaluation'}, status=400)
+    else:
+        submissions = list(
+            IdeaSubmission.objects.filter(status='submitted')
+            .exclude(ai_evaluation__isnull=False)[:limit]
+        )
 
     if not submissions:
         return JsonResponse({'error': 'No pending submissions to evaluate'}, status=400)
@@ -1312,7 +1382,11 @@ def batch_evaluate_async(request):
 
         for i, submission in enumerate(submissions):
             try:
-                evaluate_idea(submission, evaluated_by=evaluated_by)
+                if resubmit_mode:
+                    evaluate_idea(submission, force_reevaluate=True, use_new_scores=True,
+                                  evaluated_by=evaluated_by)
+                else:
+                    evaluate_idea(submission, evaluated_by=evaluated_by)
                 tracker['current'] = i + 1
                 tracker['message'] = f'Evaluating {i+1}/{len(submissions)}...'
             except Exception as e:
@@ -4256,7 +4330,7 @@ def report_students_export(request):
     elif top == '12':
         sub_q &= Q(submissions__ai_evaluation__is_top_12=True)
     elif top == '100':
-        sub_q &= Q(submissions__ai_evaluation__rank__gt=0, submissions__ai_evaluation__rank__lte=100)
+        sub_q &= Q(submissions__ai_evaluation__is_top_100=True)
     if g.get('evaluator', '').isdigit():
         sub_q &= Q(submissions__evaluator_assignments__evaluator_id=g['evaluator'])
     _min = _safe_float(g.get('min_score'))
@@ -4328,7 +4402,7 @@ def report_students_export(request):
             ev.final_score if ev else '',
             ev_name, ev_score,
             'Yes' if (ev and ev.is_top_400) else 'No',
-            'Yes' if (ev and ev.rank and 0 < ev.rank <= 100) else 'No',
+            'Yes' if (ev and ev.is_top_100) else 'No',
             'Yes' if (ev and ev.is_top_12) else 'No',
             (school.designated_teacher_name if school else '') or '',
             coordinator_mobile,
@@ -4758,8 +4832,12 @@ def _certificate_recipients(cert_type):
         }
 
     def top100_evals():
-        return (AIEvaluation.objects
-                .filter(is_disqualified=False, rank__isnull=False, rank__lte=100))
+        # The released, curated Top 100 (AI score within the frozen Top 400) —
+        # nothing until the Top 100 release, never raw AI rank<=100.
+        from admins.models import ResultsRelease
+        if not ResultsRelease.top100_live():
+            return AIEvaluation.objects.none()
+        return AIEvaluation.objects.filter(is_top_100=True, is_disqualified=False)
 
     if cert_type == 'participation':
         # Everyone who participated: submitters of a non-draft idea AND their

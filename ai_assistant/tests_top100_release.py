@@ -57,8 +57,10 @@ class DashboardBadgeTest(TestCase):
         idea('rank5', 5)
         self.assertEqual(self._badges('rank5'), (True, False, False))
 
-    def test_curated_top100_lights_problem_solver(self):
+    def test_curated_top100_lights_problem_solver_only_after_top100_release(self):
         idea('cur100', 180, top100=True)
+        self.assertEqual(self._badges('cur100'), (True, False, False))
+        ResultsRelease.objects.update(top100_published=True)
         self.assertEqual(self._badges('cur100'), (True, True, False))
 
     def test_curated_top12_lights_all(self):

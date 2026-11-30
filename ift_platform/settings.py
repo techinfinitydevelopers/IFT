@@ -255,6 +255,8 @@ BULK_STUDENT_UPLOAD_ENABLED = os.getenv('BULK_STUDENT_UPLOAD_ENABLED', 'false').
 # notice) until an admin sets this env var to true on Railway. Prevents an
 # accidental button press from publishing ranks / firing milestone emails.
 RESULTS_RELEASE_ENABLED = os.getenv('RESULTS_RELEASE_ENABLED', 'false').lower() == 'true'
+# Same master lock for the separate Top 100 release (emails cannot be recalled).
+TOP100_RELEASE_ENABLED = os.getenv('TOP100_RELEASE_ENABLED', 'false').lower() == 'true'
 
 # Idea submission lock (IST, TIME_ZONE). After this moment no new idea, edit,
 # publish or suggestion-merge is accepted — the field is frozen for ranking.

@@ -601,20 +601,27 @@ Return JSON:
 # ============================================================================
 # MAIN EVALUATION FUNCTION
 # ============================================================================
-def evaluate_idea(submission: IdeaSubmission, force_reevaluate=False, evaluated_by=None) -> AIEvaluation:
+def evaluate_idea(submission: IdeaSubmission, force_reevaluate=False, evaluated_by=None,
+                  use_new_scores=False) -> AIEvaluation:
     """
     Evaluate a single idea submission using 10-parameter rubric (0-10 scale).
     Includes 10 coherence cross-checks with -1 penalty per fail. >5 fails = disqualified.
-    On re-evaluation: takes the LOWER of old vs new parameter scores.
+    On re-evaluation: takes the LOWER of old vs new parameter scores — unless
+    use_new_scores=True (Top 400 resubmission: the idea itself changed, so the
+    fresh scores must count, up or down).
+    Curated selection flags (Top 400 / 100 / 12 / Zonal) survive a re-evaluation.
     """
     if hasattr(submission, 'ai_evaluation') and not force_reevaluate:
         return submission.ai_evaluation
 
     # Save old scores before deleting (for re-evaluation: take min of old vs new)
     old_scores = None
+    old_flags = None
     if force_reevaluate:
         try:
             old_eval = submission.ai_evaluation
+            old_flags = {f: getattr(old_eval, f) for f in
+                         ('is_top_400', 'is_top_100', 'is_top_12', 'zonal_pitch_invited')}
             old_scores = {
                 'uniqueness': old_eval.uniqueness_score,
                 'ease_of_implementation': old_eval.ease_of_implementation_score,
@@ -628,7 +635,9 @@ def evaluate_idea(submission: IdeaSubmission, force_reevaluate=False, evaluated_
                 'flexible_thinking': old_eval.flexible_thinking_score,
                 'is_coherent': old_eval.is_coherent,
             }
-            old_eval.delete()
+            # NOT deleted here: the old evaluation stays until the new one is
+            # ready, so an API failure mid-way can't wipe a Top 400 idea's
+            # evaluation and flags.
         except AIEvaluation.DoesNotExist:
             pass
 
@@ -722,8 +731,8 @@ def evaluate_idea(submission: IdeaSubmission, force_reevaluate=False, evaluated_
         param = scores_map.get(name, {})
         new_score = param.get('score', default)
         new_score = max(0, min(10, int(new_score)))  # Clamp to 0-10
-        # On re-evaluation: take the LOWER of old vs new
-        if old_scores and old_key and old_scores.get('is_coherent', True):
+        # On re-evaluation: take the LOWER of old vs new (not for resubmissions)
+        if old_scores and old_key and not use_new_scores and old_scores.get('is_coherent', True):
             old_score = old_scores.get(old_key, new_score)
             return min(old_score, new_score)
         return new_score
@@ -832,56 +841,69 @@ def evaluate_idea(submission: IdeaSubmission, force_reevaluate=False, evaluated_
     total_cost = sum(float(u.get('cost', 0) or 0) for u in usage_sink)
 
     # === Create evaluation record with all data ===
-    evaluation = AIEvaluation.objects.create(
-        submission=submission,
-        is_coherent=is_coherent,
-        coherence_checks={'checks': check_results},
-        coherence_failures=coherence_failures,
-        is_disqualified=is_disqualified,
+    from django.db import transaction
+    with transaction.atomic():
+        if force_reevaluate:
+            AIEvaluation.objects.filter(submission=submission).delete()
+            try:
+                del submission.ai_evaluation  # drop cached reverse one-to-one
+            except AttributeError:
+                pass
+        evaluation = AIEvaluation.objects.create(
+            submission=submission,
+            is_coherent=is_coherent,
+            coherence_checks={'checks': check_results},
+            coherence_failures=coherence_failures,
+            is_disqualified=is_disqualified,
 
-        # Idea parameters (after coherence penalties applied)
-        uniqueness_score=score_dict['uniqueness'],
-        ease_of_implementation_score=score_dict['ease_of_implementation'],
-        feasibility_score=score_dict['feasibility'],
-        impactful_score=score_dict['impactful'],
-        sustainable_score=score_dict['sustainable'],
+            # Idea parameters (after coherence penalties applied)
+            uniqueness_score=score_dict['uniqueness'],
+            ease_of_implementation_score=score_dict['ease_of_implementation'],
+            feasibility_score=score_dict['feasibility'],
+            impactful_score=score_dict['impactful'],
+            sustainable_score=score_dict['sustainable'],
 
-        # Team parameters (after coherence penalties applied)
-        conceptual_clarity_score=score_dict['conceptual_clarity'],
-        empathy_score=score_dict['empathy'],
-        creativity_score=score_dict['creativity'],
-        communication_score=score_dict['communication'],
-        flexible_thinking_score=score_dict['flexible_thinking'],
+            # Team parameters (after coherence penalties applied)
+            conceptual_clarity_score=score_dict['conceptual_clarity'],
+            empathy_score=score_dict['empathy'],
+            creativity_score=score_dict['creativity'],
+            communication_score=score_dict['communication'],
+            flexible_thinking_score=score_dict['flexible_thinking'],
 
-        # Justifications
-        uniqueness_justification=get_reason('Uniqueness'),
-        ease_of_implementation_justification=get_reason('Ease of Implementation'),
-        feasibility_justification=get_reason('Feasibility'),
-        impactful_justification=get_reason('Impact'),
-        sustainable_justification=get_reason('Sustainability'),
-        conceptual_clarity_justification=get_reason('Conceptual Clarity'),
-        empathy_justification=get_reason('Empathy'),
-        creativity_justification=get_reason('Creativity'),
-        communication_justification=get_reason('Communication'),
-        flexible_thinking_justification=get_reason('Flexible Thinking'),
-        overall_justification=eval_data.get('overall_justification', ''),
+            # Justifications
+            uniqueness_justification=get_reason('Uniqueness'),
+            ease_of_implementation_justification=get_reason('Ease of Implementation'),
+            feasibility_justification=get_reason('Feasibility'),
+            impactful_justification=get_reason('Impact'),
+            sustainable_justification=get_reason('Sustainability'),
+            conceptual_clarity_justification=get_reason('Conceptual Clarity'),
+            empathy_justification=get_reason('Empathy'),
+            creativity_justification=get_reason('Creativity'),
+            communication_justification=get_reason('Communication'),
+            flexible_thinking_justification=get_reason('Flexible Thinking'),
+            overall_justification=eval_data.get('overall_justification', ''),
 
-        # Metadata
-        confidence_level=eval_data.get('confidence', 'medium'),
-        model_used=response.get('model', 'anthropic/claude-sonnet-4.5'),
-        tokens_used=total_tokens,
-        cost_usd=round(total_cost, 6),
-        evaluated_by=evaluated_by,
-        processing_time=response.get('time', 0),
-        raw_response=response.get('raw_response', ''),
+            # Metadata
+            confidence_level=eval_data.get('confidence', 'medium'),
+            model_used=response.get('model', 'anthropic/claude-sonnet-4.5'),
+            tokens_used=total_tokens,
+            cost_usd=round(total_cost, 6),
+            evaluated_by=evaluated_by,
+            processing_time=response.get('time', 0),
+            raw_response=response.get('raw_response', ''),
 
-        # Attachment data (set directly instead of separate save)
-        attachment_mismatch=attachment_mismatch_flag,
-        mismatch_severity=mismatch_severity,
-        mismatch_penalty=mismatch_penalty,
-        mismatch_reasons=mismatch_reasons,
-        attachment_summaries=attachment_summaries,
-    )
+            # Attachment data (set directly instead of separate save)
+            attachment_mismatch=attachment_mismatch_flag,
+            mismatch_severity=mismatch_severity,
+            mismatch_penalty=mismatch_penalty,
+            mismatch_reasons=mismatch_reasons,
+            attachment_summaries=attachment_summaries,
+        )
+        if old_flags:
+            # queryset update: carry curated selections over without re-firing signals
+            AIEvaluation.objects.filter(pk=evaluation.pk).update(**old_flags)
+            for k, v in old_flags.items():
+                setattr(evaluation, k, v)
 
     # === Step 5: Update submission status ===
     submission.status = 'evaluated'
@@ -931,6 +953,12 @@ def update_rankings():
         '-impactful_score'
     )
 
+    # Once the Top 400 has been RELEASED (students emailed), membership is
+    # frozen: re-evaluations (e.g. resubmissions) may move scores and ranks,
+    # but must never drop an announced student or silently add a new one.
+    from admins.models import ResultsRelease
+    frozen = ResultsRelease.is_live()
+
     prev_score = None
     prev_rank = None
     for i, evaluation in enumerate(evaluations, start=1):
@@ -940,15 +968,21 @@ def update_rankings():
             evaluation.rank = i
             prev_rank = i
         prev_score = evaluation.final_score
-        evaluation.is_top_400 = (evaluation.rank <= 400)
-        evaluation.save(update_fields=['rank', 'is_top_400'])
+        if frozen:
+            evaluation.save(update_fields=['rank'])
+        else:
+            evaluation.is_top_400 = (evaluation.rank <= 400)
+            evaluation.save(update_fields=['rank', 'is_top_400'])
 
     # Disqualified submissions get no rank
     disqualified = AIEvaluation.objects.filter(is_disqualified=True)
     for evaluation in disqualified:
         evaluation.rank = None
-        evaluation.is_top_400 = False
-        evaluation.save(update_fields=['rank', 'is_top_400'])
+        if frozen:
+            evaluation.save(update_fields=['rank'])
+        else:
+            evaluation.is_top_400 = False
+            evaluation.save(update_fields=['rank', 'is_top_400'])
 
     # NOTE: milestone emails (Top 400 / Top 100 / School Winner) are NO LONGER
     # sent here. Ranking now runs silently in the backend; the emails fire only
@@ -974,6 +1008,28 @@ def _send_ranking_milestone_emails():
                      .select_related('submission__student__user'))
     for e in top400_evals:
         send_milestone_email(e.submission.student, 'top400')
+
+
+TOP100_ORDER = ('-final_score', '-uniqueness_score', '-impactful_score',
+                'submission__submitted_at', 'id')
+
+
+def top100_candidates():
+    """The Top 100 = best 100 of the (frozen) Top 400 by CURRENT AI score.
+    Same ordering/tie-breakers as update_rankings, then earliest submission,
+    so the cut at #100 is always deterministic."""
+    return list(AIEvaluation.objects.filter(is_top_400=True, is_disqualified=False)
+                .select_related('submission__student__user')
+                .order_by(*TOP100_ORDER)[:100])
+
+
+def pending_resubmit_reevaluations():
+    """Top 400 ideas resubmitted AFTER their latest AI evaluation."""
+    from django.db.models import F
+    return (AIEvaluation.objects.filter(is_top_400=True,
+                                        submission__resubmitted_at__isnull=False,
+                                        evaluated_at__lt=F('submission__resubmitted_at'))
+            .select_related('submission'))
 
 
 def _send_top100_milestone_emails():
