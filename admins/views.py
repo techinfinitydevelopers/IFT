@@ -712,7 +712,7 @@ def all_submissions_export(request):
     from students.models import TeamMembership
 
     submissions = IdeaSubmission.objects.all().select_related(
-        'student__user', 'ai_evaluation'
+        'student__user', 'student__school', 'ai_evaluation'
     ).order_by('-created_at')
 
     status = request.GET.get('status', '')
@@ -773,7 +773,18 @@ def all_submissions_export(request):
                     + ['Evaluator Score', 'Top 400', 'Rank', 'Date']
                     + [label for _, label in q_fields])
 
-    for s in submissions:
+    # Bulk-load team names and evaluator scores (was 2 queries per row ->
+    # export timed out once thousands of ideas were evaluated).
+    leader_team = {}
+    for sid, tname in (TeamMembership.objects.filter(role='leader')
+                       .order_by('-id').values_list('student_id', 'team__name')):
+        leader_team[sid] = tname  # ascending overwrite -> keeps first (lowest id)
+    eval_score = {}
+    for sub_id, score in (EvaluatorAssignment.objects.filter(status='evaluated')
+                          .order_by('-id').values_list('submission_id', 'score')):
+        eval_score[sub_id] = score
+
+    for s in submissions.iterator(chunk_size=1000):
         ai_score = ''
         is_top_400 = ''
         rank = ''
@@ -787,14 +798,12 @@ def all_submissions_export(request):
         except Exception:
             pass
 
-        leader_membership = TeamMembership.objects.filter(
-            student=s.student, role='leader'
-        ).select_related('team').first()
-        team_name = (leader_membership.team.name if leader_membership
-                     else (s.student.user.get_full_name() or s.student.user.username))
+        team_name = (leader_team.get(s.student_id)
+                     or s.student.user.get_full_name() or s.student.user.username)
 
-        eval_assignment = EvaluatorAssignment.objects.filter(submission=s, status='evaluated').first()
-        evaluator_score = eval_assignment.score if eval_assignment else ''
+        evaluator_score = eval_score.get(s.id, '')
+        if evaluator_score is None:
+            evaluator_score = ''
 
         writer.writerow([
             'SUB-{}'.format(s.id),
@@ -1120,7 +1129,9 @@ def export_top_400(request):
     if n not in (12, 100, 400):
         n = 400
 
-    evaluations = get_top_n(n)
+    evaluations = get_top_n(n).select_related(
+        'submission__student__school', 'submission__ai_summary'
+    ).order_by('rank')
     # Drop test/QA accounts from the ranking export.
     _excl = {e.lower() for e in REPORT_EXCLUDED_EMAILS}
     def _keep(ev):

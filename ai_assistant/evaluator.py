@@ -959,30 +959,35 @@ def update_rankings():
     from admins.models import ResultsRelease
     frozen = ResultsRelease.is_live()
 
+    # Bulk write only changed rows (was one UPDATE per evaluation -> exports
+    # and rankings timed out with thousands of evaluations).
+    fields = ['rank'] if frozen else ['rank', 'is_top_400']
+    changed = []
     prev_score = None
     prev_rank = None
-    for i, evaluation in enumerate(evaluations, start=1):
+    for i, evaluation in enumerate(
+            evaluations.only('id', 'final_score', 'rank', 'is_top_400'), start=1):
+        old = (evaluation.rank, evaluation.is_top_400)
         if evaluation.final_score == prev_score:
             evaluation.rank = prev_rank
         else:
             evaluation.rank = i
             prev_rank = i
         prev_score = evaluation.final_score
-        if frozen:
-            evaluation.save(update_fields=['rank'])
-        else:
+        if not frozen:
             evaluation.is_top_400 = (evaluation.rank <= 400)
-            evaluation.save(update_fields=['rank', 'is_top_400'])
+        if (evaluation.rank, evaluation.is_top_400) != old:
+            changed.append(evaluation)
+    if changed:
+        AIEvaluation.objects.bulk_update(changed, fields, batch_size=500)
 
     # Disqualified submissions get no rank
-    disqualified = AIEvaluation.objects.filter(is_disqualified=True)
-    for evaluation in disqualified:
-        evaluation.rank = None
-        if frozen:
-            evaluation.save(update_fields=['rank'])
-        else:
-            evaluation.is_top_400 = False
-            evaluation.save(update_fields=['rank', 'is_top_400'])
+    from django.db.models import Q
+    dq = AIEvaluation.objects.filter(is_disqualified=True)
+    if frozen:
+        dq.exclude(rank__isnull=True).update(rank=None)
+    else:
+        dq.filter(Q(rank__isnull=False) | Q(is_top_400=True)).update(rank=None, is_top_400=False)
 
     # NOTE: milestone emails (Top 400 / Top 100 / School Winner) are NO LONGER
     # sent here. Ranking now runs silently in the backend; the emails fire only
