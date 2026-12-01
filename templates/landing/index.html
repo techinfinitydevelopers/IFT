@@ -1073,7 +1073,9 @@
                             href="#mentors">Mentors</a>
                         <a class="text-white hover:text-[#F5C518] px-3 py-2 rounded-lg text-sm font-medium transition-all hover:bg-white/5"
                             href="#hall-of-fame">Hall of Fame</a>
-                        <a class="btn-glow-hover bg-accent text-bg-dark px-5 py-2.5 rounded-full text-sm font-bold shadow-lg ml-4 relative overflow-hidden"
+                        <a class="text-white border border-white/30 hover:border-[#F5C518] hover:text-[#F5C518] px-5 py-2 rounded-full text-sm font-bold ml-4 transition-all"
+                            href="/accounts/sign-in/">Login</a>
+                        <a class="btn-glow-hover bg-accent text-bg-dark px-5 py-2.5 rounded-full text-sm font-bold shadow-lg ml-2 relative overflow-hidden"
                             href="#hero-pin-wrapper">
                             <span class="btn-glow-shine"></span>
                             <span class="relative z-10">Register Now</span>
@@ -1099,6 +1101,8 @@
                     href="#mentors">Mentors</a>
                 <a class="text-gray-300 hover:text-primary px-3 py-2.5 rounded-lg text-sm font-medium transition-all hover:bg-white/5"
                     href="#hall-of-fame">Hall of Fame</a>
+                <a class="text-white border border-white/30 px-5 py-2.5 rounded-full text-sm font-bold text-center mt-2"
+                    href="/accounts/sign-in/">Login</a>
                 <a class="btn-glow-hover bg-accent text-bg-dark px-5 py-2.5 rounded-full text-sm font-bold text-center mt-2 relative overflow-hidden"
                     href="#hero-pin-wrapper"><span class="btn-glow-shine"></span><span class="relative z-10">Register
                         Now</span></a>
@@ -4226,6 +4230,7 @@
             await postInquiry('{% url "students:landing_partner_inquiry" %}', { organization, designation, email, contact }, btn, 'Submit');
         }
     </script>
+{% if not registration_open %}{% include "includes/registration_closed_modal.html" %}{% endif %}
 </body>
 
 

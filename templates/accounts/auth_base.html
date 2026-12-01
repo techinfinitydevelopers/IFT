@@ -77,5 +77,6 @@
 
     {% block extra_js %}{% endblock %}
     {% include 'partials/launch_confetti.html' %}
+{% if not registration_open %}{% include "includes/registration_closed_modal.html" %}{% endif %}
 </body>
 </html>

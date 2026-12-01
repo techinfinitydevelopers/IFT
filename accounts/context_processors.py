@@ -114,3 +114,10 @@ def student_has_submission(request):
         except Exception:
             pass
     return {'student_has_submission': False, 'student_is_team_member': False}
+
+
+def registration_open(request):
+    """False once self-registration is closed -> templates show the
+    'That's a Wrap' popup instead of opening the sign-up forms."""
+    from django.conf import settings
+    return {'registration_open': getattr(settings, 'REGISTRATION_OPEN', False)}

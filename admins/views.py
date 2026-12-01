@@ -1020,14 +1020,15 @@ def release_results(request):
                                     'RESULTS_RELEASE_ENABLED on the server before results can be '
                                     'published. Nothing was released and no emails were sent.')
             return redirect('admins:rankings')
-        from ai_assistant.evaluator import update_rankings, _send_ranking_milestone_emails
+        from ai_assistant.evaluator import update_rankings
         update_rankings()  # freeze the final Top 400 from the current scores
         rel.is_published = True
         rel.published_at = timezone.now()
         rel.published_by = request.user
         rel.save()
-        _send_ranking_milestone_emails()
-        messages.success(request, 'Results released — students & schools can now see Top 400 / ranks, and the Top 400 emails have been sent. The Top 400 list is now frozen.')
+        # Result emails (Top 400 + not-Top 400, students + schools) are sent by
+        # `manage.py send_top400_result_emails` (2 Dec 4 PM cron), not here.
+        messages.success(request, 'Results released — students & schools can now see Top 400 / ranks. The Top 400 list is now frozen. Result emails go out via the scheduled job.')
     elif action == 'unpublish':
         rel.is_published = False
         rel.save(update_fields=['is_published'])

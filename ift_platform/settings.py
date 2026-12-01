@@ -97,6 +97,7 @@ TEMPLATES = [
                 'accounts.context_processors.unread_notification_count',
                 'accounts.context_processors.vapid_public_key',
                 'accounts.context_processors.bulk_upload_flag',
+                'accounts.context_processors.registration_open',
             ],
         },
     },
@@ -254,6 +255,9 @@ BULK_STUDENT_UPLOAD_ENABLED = os.getenv('BULK_STUDENT_UPLOAD_ENABLED', 'false').
 # "Finalise & Release Results" button is INERT (clicking it just shows a lock
 # notice) until an admin sets this env var to true on Railway. Prevents an
 # accidental button press from publishing ranks / firing milestone emails.
+# Season 6 wrapped (2026-12-01): student + school self-registration closed.
+# Set REGISTRATION_OPEN=true on Railway to reopen (Season 7).
+REGISTRATION_OPEN = os.getenv('REGISTRATION_OPEN', 'false').lower() == 'true'
 RESULTS_RELEASE_ENABLED = os.getenv('RESULTS_RELEASE_ENABLED', 'false').lower() == 'true'
 # Same master lock for the separate Top 100 release (emails cannot be recalled).
 TOP100_RELEASE_ENABLED = os.getenv('TOP100_RELEASE_ENABLED', 'false').lower() == 'true'

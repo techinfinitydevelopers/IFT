@@ -85,6 +85,8 @@ def sign_in(request):
 
 
 def sign_up(request):
+    if not getattr(settings, 'REGISTRATION_OPEN', False):
+        return render(request, 'accounts/registration_closed.html')
     if request.user.is_authenticated:
         # A logged-in student/school opening the public sign-up (e.g. a school
         # coordinator registering several students back-to-back) should get a
@@ -221,6 +223,8 @@ def role_redirect(request):
 
 
 def school_sign_up(request):
+    if not getattr(settings, 'REGISTRATION_OPEN', False):
+        return render(request, 'accounts/registration_closed.html')
     if request.user.is_authenticated:
         # Same as sign_up: log out a logged-in student/school so a fresh school
         # registration form is shown instead of bouncing to a dashboard/payment.
@@ -325,6 +329,8 @@ def send_otp_api(request):
     """Send a phone-verification OTP for sign-up (student/school)."""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'message': 'POST only'}, status=405)
+    if not getattr(settings, 'REGISTRATION_OPEN', False):
+        return JsonResponse({'success': False, 'message': 'Registrations for IFT Season 6 are closed.'}, status=403)
     from . import otp as otp_service
     ok, err = otp_service.generate_and_send(request, request.POST.get('phone', ''))
     return JsonResponse({'success': ok, 'message': err or 'OTP sent to your mobile number.'})
@@ -336,6 +342,8 @@ def verify_otp_api(request):
     form submit still re-verifies (and clears) it server-side as before."""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'message': 'POST only'}, status=405)
+    if not getattr(settings, 'REGISTRATION_OPEN', False):
+        return JsonResponse({'success': False, 'message': 'Registrations for IFT Season 6 are closed.'}, status=403)
     from . import otp as otp_service
     ok, err = otp_service.verify(request, request.POST.get('phone', ''), request.POST.get('otp', ''))
     return JsonResponse({'success': ok, 'message': err or 'Mobile number verified.'})
