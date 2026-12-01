@@ -767,7 +767,7 @@ def all_submissions_export(request):
     ]
 
     writer = csv.writer(response)
-    writer.writerow(['ID', 'Idea', 'Category', 'Team / Student', 'School',
+    writer.writerow(['ID', 'Idea', 'Category', 'Team / Student', 'Team Members', 'School',
                      'Status', 'AI Score']
                     + [label for _, label in param_fields]
                     + ['Evaluator Score', 'Top 400', 'Rank', 'Date']
@@ -776,9 +776,21 @@ def all_submissions_export(request):
     # Bulk-load team names and evaluator scores (was 2 queries per row ->
     # export timed out once thousands of ideas were evaluated).
     leader_team = {}
-    for sid, tname in (TeamMembership.objects.filter(role='leader')
-                       .order_by('-id').values_list('student_id', 'team__name')):
+    leader_team_id = {}
+    for sid, tid, tname in (TeamMembership.objects.filter(role='leader')
+                            .order_by('-id').values_list('student_id', 'team_id', 'team__name')):
         leader_team[sid] = tname  # ascending overwrite -> keeps first (lowest id)
+        leader_team_id[sid] = tid
+    # All active members per team, leader first.
+    team_members = {}
+    for tid, role, first, last, uname in (
+            TeamMembership.objects.filter(team_id__in=set(leader_team_id.values()),
+                                          status='active', student__isnull=False)
+            .order_by('team_id', '-role', 'id')  # 'member' < 'leader' -> -role puts leader first
+            .values_list('team_id', 'role', 'student__user__first_name',
+                         'student__user__last_name', 'student__user__username')):
+        name = ('%s %s' % (first or '', last or '')).strip() or uname
+        team_members.setdefault(tid, []).append(name)
     eval_score = {}
     for sub_id, score in (EvaluatorAssignment.objects.filter(status='evaluated')
                           .order_by('-id').values_list('submission_id', 'score')):
@@ -798,8 +810,9 @@ def all_submissions_export(request):
         except Exception:
             pass
 
-        team_name = (leader_team.get(s.student_id)
-                     or s.student.user.get_full_name() or s.student.user.username)
+        student_name = s.student.user.get_full_name() or s.student.user.username
+        team_name = leader_team.get(s.student_id) or student_name
+        members = team_members.get(leader_team_id.get(s.student_id)) or [student_name]
 
         evaluator_score = eval_score.get(s.id, '')
         if evaluator_score is None:
@@ -810,6 +823,7 @@ def all_submissions_export(request):
             (s.title or s.q3_solution_simple or s.q2_exact_problem or 'Untitled'),
             (s.get_final_category_display() or s.get_ai_suggested_category_display() or 'Other'),
             team_name,
+            ', '.join(members),
             s.student.school_display_name or '',
             s.get_status_display(),
             ai_score,
