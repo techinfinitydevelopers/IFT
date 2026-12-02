@@ -834,6 +834,7 @@
                         Re-evaluate Resubmitted ({{ pending_reeval_count }})
                     </button>
                     {% endif %}
+                    {% if top100_unlocked %}{# hidden until TOP100_RELEASE_ENABLED=true on the server #}
                     <form method="post" action="{% url 'admins:release_top100' %}" onsubmit="return confirm('RELEASE the Top 100 now?\n\nThis will:\n• take the best 100 of the Top 400 by current AI score\n• show Top 100 to students\n• send Top 100 + School Winner emails (cannot be undone)\n\nProceed?');" style="margin:0;">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="publish">
@@ -842,6 +843,7 @@
                             Release Top 100
                         </button>
                     </form>
+                    {% endif %}
                     {% endif %}
                 </div>
             </div>
