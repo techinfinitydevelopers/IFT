@@ -15,7 +15,7 @@ running this command daily/repeatedly is always safe.
 
 Dates (edit here if the season's deadlines change):
 - Idea Submission Reminder + Idea Published: fire from IDEA_DEADLINE onward.
-- Resubmit Reminder: fires from RESUBMIT_DEADLINE onward.
+- Resubmit Reminder: 8-10 Dec (RESUBMIT_REMINDER_DATE..RESUBMIT_DEADLINE), Top 400 not yet resubmitted.
 (The weekly Teacher Mentoring invite has its OWN Thursday-11 AM cron —
  see students/management/commands/send_teacher_mentoring.py.)
 
@@ -37,6 +37,14 @@ RESUBMIT_DEADLINE = date(2026, 12, 10)
 # once the post-deadline auto-publish is built.
 IDEA_DEADLINE_EMAILS_ENABLED = False
 
+# OFF (2026-12-02): Season 6 registrations are closed — the student/school
+# "complete your payment / start your IFT journey" reminders no longer apply.
+PAYMENT_REMINDERS_ENABLED = False
+
+# Resubmit reminder goes out 2 days BEFORE the 10 Dec deadline (was: on the
+# deadline day itself). Only Top 400 owners who have not resubmitted yet.
+RESUBMIT_REMINDER_DATE = date(2026, 12, 8)
+
 
 class Command(BaseCommand):
     help = 'Send date-gated milestone emails (idea reminder, idea published, resubmit reminder). Run daily via cron.'
@@ -55,7 +63,7 @@ class Command(BaseCommand):
         # haven't paid. Once per student (MilestoneEmailLog dedup).
         payment_cutoff = timezone.now() - timedelta(days=2)
         for s in (Student.objects.filter(is_paid=False, created_at__lte=payment_cutoff)
-                  .select_related('user')):
+                  .select_related('user') if PAYMENT_REMINDERS_ENABLED else []):
             if send_milestone_email(s, 'payment_reminder', background=False):
                 sent['payment_reminder'] += 1
 
@@ -65,7 +73,7 @@ class Command(BaseCommand):
             Student.objects.filter(is_paid=False, school__isnull=False)
             .values_list('school_id', flat=True)
         )
-        if unpaid_school_ids:
+        if unpaid_school_ids and PAYMENT_REMINDERS_ENABLED:
             for school in School.objects.filter(status='active', id__in=unpaid_school_ids):
                 if send_once_school_email(
                         school, 'school_payment_reminder',
@@ -91,8 +99,9 @@ class Command(BaseCommand):
         # it stays gated behind the controlled results release too — never send it
         # while ranks are still hidden, regardless of the calendar date.
         from admins.models import ResultsRelease
-        if today >= RESUBMIT_DEADLINE and ResultsRelease.is_live():
-            evals = (AIEvaluation.objects.filter(is_top_400=True, rank__gt=100)
+        if RESUBMIT_REMINDER_DATE <= today <= RESUBMIT_DEADLINE and ResultsRelease.is_live():
+            evals = (AIEvaluation.objects.filter(is_top_400=True,
+                                                 submission__resubmitted_at__isnull=True)
                      .select_related('submission__student__user'))
             for e in evals:
                 if send_milestone_email(e.submission.student, 'resubmit_reminder', background=False):

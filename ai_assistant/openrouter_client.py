@@ -8,6 +8,9 @@ from django.conf import settings
 MAX_VIDEO_MB = 14  # raw size; base64 must stay under the provider's 20MB body limit
 
 
+FALLBACK_MODEL = 'anthropic/claude-sonnet-4.6'
+
+
 class OpenRouterClient:
     """Client for interacting with OpenRouter API with Vision support"""
     
@@ -121,6 +124,17 @@ class OpenRouterClient:
             data = response.json()
             processing_time = time.time() - start_time
             total_tokens, cost = self._record_usage(data, model)
+
+            # Provider safety filter sometimes blocks harmless student ideas
+            # (e.g. "toxic chemicals", "drone spraying") with empty content.
+            # Retry once on the fallback model so the idea still gets scored.
+            choice = (data.get('choices') or [{}])[0]
+            if (not (choice.get('message') or {}).get('content')
+                    and choice.get('finish_reason') == 'content_filter'
+                    and model != FALLBACK_MODEL):
+                print(f"[OPENROUTER] {model} content_filter -> retrying on {FALLBACK_MODEL}", flush=True)
+                return self.generate_completion(system_prompt, user_prompt, model=FALLBACK_MODEL,
+                                                max_tokens=max_tokens, images=images)
 
             return {
                 'content': data['choices'][0]['message']['content'],
