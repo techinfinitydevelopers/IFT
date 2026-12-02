@@ -959,6 +959,56 @@
                 </div>
             </div>
 
+            {% if top400_ideas %}
+            <!-- TOP 400 highlight (only after results release, only if this school has Top 400 ideas) -->
+            <div class="top400-hero">
+                <div class="top400-hero-head">
+                    <div class="top400-trophy">🏆</div>
+                    <div class="top400-hero-text">
+                        <div class="top400-kicker">IFT Season 6 · Results Announced</div>
+                        <h2>Congratulations! {{ top400_ideas|length }} idea{{ top400_ideas|length|pluralize }} from your school made it to the <span>TOP 400</span></h2>
+                        <p>Out of thousands of ideas across India. Selected students now move to expert mentorship (5th &amp; 6th Dec) and can refine &amp; resubmit their idea by 10th December, 11:59 PM.</p>
+                    </div>
+                    <a href="{% url 'students:school_results' %}" class="top400-btn">View Results <span class="material-symbols-outlined">arrow_forward</span></a>
+                </div>
+                <div class="top400-list">
+                    {% for i in top400_ideas %}
+                    <div class="top400-item">
+                        <span class="top400-badge">TOP 400</span>
+                        <div class="top400-item-title">{{ i.title }}</div>
+                        <div class="top400-item-meta">
+                            <span class="material-symbols-outlined">{% if i.members|length > 1 %}groups{% else %}person{% endif %}</span>
+                            {% if i.team %}<strong>{{ i.team }}</strong> · {% endif %}{{ i.members|join:", " }}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <style>
+                .top400-hero{position:relative;overflow:hidden;border-radius:18px;padding:22px 24px;margin-bottom:24px;color:#fff;
+                    background:linear-gradient(120deg,#2A1245 0%,#5B2A92 60%,#7a3fc0 100%);box-shadow:0 10px 30px rgba(42,18,69,.25)}
+                .top400-hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,199,44,.18)}
+                .top400-hero-head{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+                .top400-trophy{font-size:44px;line-height:1;background:rgba(255,255,255,.12);border-radius:16px;padding:10px 12px}
+                .top400-hero-text{flex:1 1 320px;min-width:0}
+                .top400-kicker{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#FFC72C}
+                .top400-hero-text h2{font-size:1.3rem;font-weight:700;margin:4px 0 6px;color:#fff;line-height:1.35}
+                .top400-hero-text h2 span{color:#FFC72C}
+                .top400-hero-text p{font-size:.84rem;margin:0;color:rgba(255,255,255,.82)}
+                .top400-btn{display:inline-flex;align-items:center;gap:6px;background:#FFC72C;color:#2A1245;font-weight:700;font-size:.85rem;
+                    padding:10px 18px;border-radius:999px;text-decoration:none;white-space:nowrap}
+                .top400-btn:hover{background:#ffd75e;color:#2A1245}
+                .top400-btn .material-symbols-outlined{font-size:18px}
+                .top400-list{position:relative;z-index:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:18px}
+                .top400-item{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px 14px;min-width:0}
+                .top400-badge{display:inline-block;background:#FFC72C;color:#2A1245;font-size:.62rem;font-weight:800;letter-spacing:.05em;padding:2px 8px;border-radius:999px}
+                .top400-item-title{font-weight:600;font-size:.92rem;margin:6px 0 4px;overflow-wrap:anywhere}
+                .top400-item-meta{display:flex;gap:6px;align-items:flex-start;font-size:.78rem;color:rgba(255,255,255,.8);overflow-wrap:anywhere}
+                .top400-item-meta .material-symbols-outlined{font-size:16px;margin-top:1px}
+                @media (max-width:576px){.top400-hero{padding:18px 16px}.top400-hero-text h2{font-size:1.1rem}.top400-btn{width:100%;justify-content:center}}
+            </style>
+            {% endif %}
+
             <!-- Live Ticker (platform-wide, auto-refreshes daily) -->
             <div class="live-ticker" id="liveTicker">
                 <div class="ticker-badge"><span class="ticker-dot"></span> LIVE</div>

@@ -994,6 +994,22 @@ def rankings_view(request):
     return render(request, 'admins/rankings_v3.html', context)
 
 
+def _start_result_emails():
+    """Kick off `manage.py send_top400_result_emails` as a detached process so
+    ~10k mails don't block (or die with) the web request / gunicorn worker.
+    The command dedups + takes a DB lock, so a re-click or manual re-run never
+    double-sends; output goes to /tmp/top400_result_emails.log."""
+    import subprocess, sys
+    from django.conf import settings as _s
+    try:
+        log = open('/tmp/top400_result_emails.log', 'ab')
+        subprocess.Popen([sys.executable, str(_s.BASE_DIR / 'manage.py'), 'send_top400_result_emails'],
+                         stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                         start_new_session=True, close_fds=True, cwd=str(_s.BASE_DIR))
+    except Exception as e:
+        print(f'[RESULT EMAILS] failed to start: {e}')
+
+
 @login_required
 @user_passes_test(is_staff_or_superuser)
 def release_results(request):
@@ -1022,13 +1038,15 @@ def release_results(request):
             return redirect('admins:rankings')
         from ai_assistant.evaluator import update_rankings
         update_rankings()  # freeze the final Top 400 from the current scores
+        # Keep every Top 400 idea's original version before resubmission opens.
+        from students.idea_snapshot import snapshot_all_top400
+        snapshot_all_top400()
         rel.is_published = True
         rel.published_at = timezone.now()
         rel.published_by = request.user
         rel.save()
-        # Result emails (Top 400 + not-Top 400, students + schools) are sent by
-        # `manage.py send_top400_result_emails` (2 Dec 4 PM cron), not here.
-        messages.success(request, 'Results released — students & schools can now see Top 400 / ranks. The Top 400 list is now frozen. Result emails go out via the scheduled job.')
+        _start_result_emails()
+        messages.success(request, 'Results released — students & schools can now see Top 400 / ranks. The Top 400 list is now frozen. Result emails (Top 400 + not Top 400, students + schools) are now being sent in the background.')
     elif action == 'unpublish':
         rel.is_published = False
         rel.save(update_fields=['is_published'])

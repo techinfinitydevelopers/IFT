@@ -6,9 +6,9 @@
                      as submitter or active teammate)
   school_not400   -> every other school with >=1 participating student
 
-Railway cron, 2 Dec 2026 4:00 PM IST (10:30 UTC):
-    cron:  30 10 2 12 *
-    start: python manage.py send_top400_result_emails
+Triggered automatically when the admin clicks Finalise & Release on the
+Rankings page (admins.views._start_result_emails, detached process). Can also be
+re-run manually to retry failures: python manage.py send_top400_result_emails
 
 Safety:
 - Refuses to send unless the Top 400 results are RELEASED (ResultsRelease
@@ -119,6 +119,15 @@ class Command(BaseCommand):
                 'Top 400 results are NOT released yet — refusing to send. '
                 'Release from Super Admin > Rankings first, then re-run.'))
             return
+
+        # One sender at a time (release click + manual re-run could overlap).
+        from django.db import connection
+        if not opts['dry_run'] and connection.vendor == 'postgresql':
+            with connection.cursor() as cur:
+                cur.execute('SELECT pg_try_advisory_lock(%s)', [740400])
+                if not cur.fetchone()[0]:
+                    self.stdout.write(self.style.WARNING('Another result-email run is in progress — exiting.'))
+                    return
 
         top, others, top_schools, other_schools = recipient_sets()
         self.stdout.write(f'students: top400={len(top)} not400={len(others)} | '

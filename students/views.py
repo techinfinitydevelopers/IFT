@@ -323,6 +323,10 @@ def dashboard(request):
             top12_badge = bool(ev.is_top_12)
         except:
             pass
+    # After the Top 400 release: participants NOT in the Top 400 get the
+    # "Your Journey Doesn't End Here" / Code AI certificate popup.
+    show_not400_popup = bool(results_published and latest_submission
+                             and latest_submission.status != 'draft' and not top400_badge)
 
     # Phases/timeline — status computed live from today's date.
     try:
@@ -398,6 +402,7 @@ def dashboard(request):
         'top400_badge': top400_badge,
         'top100_badge': top100_badge,
         'top12_badge': top12_badge,
+        'show_not400_popup': show_not400_popup,
         'results_published': results_published,
         'phases': phases,
         'active_phase': active_phase,
@@ -675,7 +680,13 @@ _IDEA_TEXT_FIELDS = ['q1_target_group', 'q2_exact_problem', 'q3_solution_simple'
 def _resubmit_idea(request, student, submission, membership):
     """Top 400 Edit & Resubmit (window open). Overwrites the published idea in
     place — status stays published, every question must stay filled — and
-    stamps `resubmitted_at` so the admin can batch re-evaluate it later."""
+    stamps `resubmitted_at` so the admin can batch re-evaluate it later.
+
+    The form opens BLANK until the first resubmission; the original Top 400
+    idea is kept as an IdeaSnapshot ('pre_resubmit') before anything changes."""
+    from students.idea_snapshot import snapshot_pre_resubmit
+    snapshot_pre_resubmit(submission)
+    blank = request.method != 'POST' and not submission.resubmitted_at
     if request.method == 'POST':
         for field in _IDEA_TEXT_FIELDS + ['title', 'competition_track']:
             if field in request.POST:
@@ -712,12 +723,13 @@ def _resubmit_idea(request, student, submission, membership):
     video_list, videos_total, videos_watched, team_video_status = _learning_progress(student, membership)
     from students.idea_window import resubmit_deadline
     return render(request, 'students/submit_idea_v2.html', {
-        'form': IdeaSubmissionForm(instance=submission),
+        'form': IdeaSubmissionForm() if blank else IdeaSubmissionForm(instance=submission),
         'is_edit': True,
         'is_resubmit': True,
+        'resubmit_blank': blank,
         'resubmit_deadline': resubmit_deadline(),
-        'saved_title': submission.title,
-        'saved_track': submission.competition_track,
+        'saved_title': '' if blank else submission.title,
+        'saved_track': '' if blank else submission.competition_track,
         'video_list': video_list,
         'videos_total': videos_total,
         'videos_watched': videos_watched,
@@ -1178,8 +1190,40 @@ def school_dashboard(request):
         'days_left': days_left,
         'submission_deadline': submission_deadline,
         'training_sessions': training_sessions,
+        'top400_ideas': _school_top400_ideas(school) if results_published else [],
     }
     return render(request, 'students/school_dashboard.html', context)
+
+
+def _school_top400_ideas(school):
+    """Top 400 ideas of this school's students (shown only after release):
+    [{'title', 'team', 'members': [names]}], 3 queries total."""
+    from students.models import TeamMembership
+    from ai_assistant.models import AIEvaluation
+    evs = list(AIEvaluation.objects.filter(is_top_400=True, submission__student__school=school)
+               .select_related('submission__student__user').order_by('rank'))
+    if not evs:
+        return []
+    sids = [e.submission.student_id for e in evs]
+    lead = {m.student_id: m.team for m in TeamMembership.objects.filter(
+        role='leader', student_id__in=sids).select_related('team')}
+    members = {}
+    for m in (TeamMembership.objects.filter(team__in=[t for t in lead.values()], status='active',
+                                            student__isnull=False)
+              .select_related('student__user').order_by('-role', 'id')):
+        u = m.student.user
+        members.setdefault(m.team_id, []).append(u.get_full_name() or u.username)
+    out = []
+    for e in evs:
+        sub = e.submission
+        u = sub.student.user
+        team = lead.get(sub.student_id)
+        out.append({
+            'title': sub.title or 'Untitled idea',
+            'team': team.name if team else '',
+            'members': (members.get(team.id) if team else None) or [u.get_full_name() or u.username],
+        })
+    return out
 
 
 @login_required
@@ -1815,6 +1859,8 @@ def handle_suggestion(request, suggestion_id):
                 return JsonResponse({'success': False, 'message': 'This idea is locked — changes can no longer be merged.'}, status=400)
             # Resubmit window: merged changes count as a resubmission
             # (persisted by apply_changes' submission.save() below).
+            from students.idea_snapshot import snapshot_pre_resubmit
+            snapshot_pre_resubmit(suggestion.submission)
             suggestion.submission.resubmitted_at = timezone.now()
         # Optional per-question selection: `fields` = list of field names to merge.
         # If omitted/empty -> approve all (original behaviour, backward compatible).

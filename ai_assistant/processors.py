@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 # Model Configuration - Hybrid approach
 MODELS = {
     'default': 'anthropic/claude-sonnet-4.5',    # Text + Images
-    'video': 'google/gemini-2.5-flash',       # Native video analysis
+    'video': 'google/gemini-3.8-flash',       # Native video analysis
     'premium': 'anthropic/claude-3-opus',
 }
 

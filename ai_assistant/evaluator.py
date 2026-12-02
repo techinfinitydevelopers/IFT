@@ -479,7 +479,7 @@ Return JSON:
                         system_prompt="You are a strict video relevance checker. Be skeptical - only mark videos as relevant if they DIRECTLY and SPECIFICALLY relate to the student's idea.",
                         user_prompt=video_prompt,
                         video_path=full_path,
-                        model="google/gemini-2.5-flash",
+                        model="google/gemini-3.8-flash",
                         max_tokens=800
                     )
 
@@ -716,8 +716,8 @@ def evaluate_idea(submission: IdeaSubmission, force_reevaluate=False, evaluated_
         except Exception:
             attachment_result = None
 
-    if not response or 'content' not in response:
-        raise RuntimeError("AI returned empty or invalid response")
+    if not response or not response.get('content'):
+        raise RuntimeError("AI returned empty or invalid response (no content) - retry the evaluation")
 
     try:
         eval_data = parse_evaluation_response(response['content'])
@@ -942,16 +942,14 @@ def batch_evaluate(submissions=None, limit=None):
 def update_rankings():
     """
     Update rank fields for all evaluated submissions.
-    Rankings ordered by final_score descending. Disqualified submissions excluded from top 400.
+    Rankings ordered by final_score descending; ties broken by Uniqueness, Impact,
+    earlier submission, id (TOP100_ORDER) so every rank is unique and the Top 400
+    is exactly 400. Disqualified submissions excluded from top 400.
     Top 400 = best 400 submissions by score (no minimum threshold).
     """
     evaluations = AIEvaluation.objects.filter(
         is_disqualified=False
-    ).order_by(
-        '-final_score',
-        '-uniqueness_score',
-        '-impactful_score'
-    )
+    ).order_by(*TOP100_ORDER)  # score, then tie-breakers -> every rank unique
 
     # Once the Top 400 has been RELEASED (students emailed), membership is
     # frozen: re-evaluations (e.g. resubmissions) may move scores and ranks,
@@ -963,17 +961,12 @@ def update_rankings():
     # and rankings timed out with thousands of evaluations).
     fields = ['rank'] if frozen else ['rank', 'is_top_400']
     changed = []
-    prev_score = None
-    prev_rank = None
+    # No shared ranks: equal scores are separated by the tie-breakers
+    # (Uniqueness, Impact, earlier submission, id) so the Top 400 is exactly 400.
     for i, evaluation in enumerate(
             evaluations.only('id', 'final_score', 'rank', 'is_top_400'), start=1):
         old = (evaluation.rank, evaluation.is_top_400)
-        if evaluation.final_score == prev_score:
-            evaluation.rank = prev_rank
-        else:
-            evaluation.rank = i
-            prev_rank = i
-        prev_score = evaluation.final_score
+        evaluation.rank = i
         if not frozen:
             evaluation.is_top_400 = (evaluation.rank <= 400)
         if (evaluation.rank, evaluation.is_top_400) != old:

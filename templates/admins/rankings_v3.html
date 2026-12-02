@@ -787,7 +787,7 @@
                         </button>
                     </form>
                     {% else %}
-                    <form method="post" action="{% url 'admins:release_results' %}" onsubmit="return confirm('Finalize &amp; RELEASE results now?\n\nThis will:\n• freeze the final Top 400 from current scores\n• make ranks visible to all students &amp; schools\n• send the Top 400 milestone emails (cannot be undone)\n\nProceed?');" style="margin:0;">
+                    <form method="post" action="{% url 'admins:release_results' %}" onsubmit="return confirm('Finalize &amp; RELEASE results now?\n\nThis will:\n• freeze the final Top 400 from current scores\n• make ranks visible to all students &amp; schools\n• send result emails to ALL students &amp; schools (Top 400 + not Top 400) — cannot be undone\n\nProceed?');" style="margin:0;">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="publish">
                         <button type="submit" class="btn-action btn-success-action">

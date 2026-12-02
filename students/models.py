@@ -686,3 +686,23 @@ def _delete_orphan_school_user(sender, instance, **kwargs):
     if prof is not None and prof.role != 'school':
         return
     u.delete()
+
+
+class IdeaSnapshot(models.Model):
+    """Frozen copy of an idea at a point in time. `pre_resubmit` = the original
+    Top 400 idea exactly as it was BEFORE the Edit & Resubmit round (the
+    resubmit form opens blank and overwrites the live IdeaSubmission, so this
+    is the only record of the version that earned the Top 400 place)."""
+    submission = models.ForeignKey(IdeaSubmission, on_delete=models.CASCADE, related_name='snapshots')
+    kind = models.CharField(max_length=30, default='pre_resubmit')
+    data = models.JSONField(default=dict, help_text='Idea fields (title, track, Q1-Q12, category...)')
+    files = models.JSONField(default=list, help_text='Uploaded files at snapshot time')
+    ai_evaluation = models.JSONField(default=dict, blank=True, help_text='AI scores/rank at snapshot time')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ['submission', 'kind']
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"[{self.kind}] SUB-{self.submission_id} {self.data.get('title', '')}"

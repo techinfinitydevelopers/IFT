@@ -201,7 +201,7 @@
             <div style="display:flex; gap:12px; align-items:flex-start; padding:14px 18px; background:#F5F0FB; border:1px solid #E2D4F3; border-radius:12px; margin-bottom:1.25rem;">
                 <span class="material-symbols-outlined" style="color:#5E2A97; font-variation-settings:'FILL' 1;">workspace_premium</span>
                 <div style="font-size:0.85rem; color:#3B1A63; line-height:1.5;">
-                    <strong>TOP 400 — Edit &amp; Resubmit.</strong> Your updated answers will replace your current idea.
+                    <strong>TOP 400 — Edit &amp; Resubmit.</strong> {% if resubmit_blank %}Start fresh: the form is empty so you can write your refined idea. Your original Top 400 idea is safely saved and you can still view it on the My Idea page until you resubmit.{% else %}Your updated answers will replace your current idea.{% endif %}
                     Every question must be answered. Resubmission closes on {{ resubmit_deadline|date:"j M Y, g:i A" }}.
                 </div>
             </div>

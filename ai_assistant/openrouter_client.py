@@ -145,7 +145,7 @@ class OpenRouterClient:
             raise ValueError("OpenRouter API key not configured.")
         
         # Default to Gemini for video analysis
-        model = model or "google/gemini-2.5-flash"
+        model = model or "google/gemini-3.8-flash"
         
         headers = {
             "Authorization": f"Bearer {self.api_key}",

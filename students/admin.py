@@ -105,3 +105,14 @@ class LearningVideoAdmin(admin.ModelAdmin):
 class VideoProgressAdmin(admin.ModelAdmin):
     list_display = ['student', 'video', 'watched', 'watched_at']
     list_filter = ['watched', 'video']
+
+
+from .models import IdeaSnapshot
+
+
+@admin.register(IdeaSnapshot)
+class IdeaSnapshotAdmin(admin.ModelAdmin):
+    list_display = ('submission', 'kind', 'created_at')
+    list_filter = ('kind',)
+    search_fields = ('submission__id', 'submission__title', 'data')
+    readonly_fields = ('submission', 'kind', 'data', 'files', 'ai_evaluation', 'created_at')
