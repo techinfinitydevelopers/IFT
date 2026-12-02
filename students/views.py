@@ -265,7 +265,7 @@ def dashboard(request):
     from students.models import TeamMembership
 
     submissions = IdeaSubmission.objects.filter(student=student).order_by('-created_at')
-    latest_submission = submissions.first()
+    latest_submission = _primary_submission(student)
 
     # If member, show leader's submission
     team_role = None
@@ -275,7 +275,7 @@ def dashboard(request):
         if not latest_submission and team_role == 'member':
             leader_membership = membership.team.memberships.filter(role='leader').select_related('student').first()
             if leader_membership and leader_membership.student:
-                latest_submission = IdeaSubmission.objects.filter(student=leader_membership.student).order_by('-created_at').first()
+                latest_submission = _primary_submission(leader_membership.student)
 
     # Submission stats
     total = submissions.count()
@@ -434,6 +434,17 @@ def dashboard(request):
 import threading
 
 
+
+def _primary_submission(student):
+    """The idea that represents this student: a Top 400 idea first (a student
+    may have extra duplicate submissions that were disqualified), else the
+    latest. Used by dashboard / submit / my-idea so they all agree."""
+    from django.db.models import F
+    if student is None:
+        return None
+    return (IdeaSubmission.objects.filter(student=student)
+            .order_by(F('ai_evaluation__is_top_400').desc(nulls_last=True), '-created_at').first())
+
 def _send_branded_email_async(subject, to_email, template, context):
     """Fire-and-forget branded email on a background thread so slow ZeptoMail
     never blocks the request/response (payment confirm, publish, etc.)."""
@@ -495,7 +506,7 @@ def submit_idea(request):
         leader_membership = team.memberships.filter(role='leader').select_related('student').first()
         leader_submission = None
         if leader_membership and leader_membership.student:
-            leader_submission = IdeaSubmission.objects.filter(student=leader_membership.student).first()
+            leader_submission = _primary_submission(leader_membership.student)
 
         video_list, videos_total, videos_watched, team_video_status = _learning_progress(student, membership)
         return render(request, 'students/member_idea_view.html', {
@@ -510,7 +521,7 @@ def submit_idea(request):
         })
 
     # Check for existing submission (for edit flow)
-    existing = IdeaSubmission.objects.filter(student=student).order_by('-created_at').first()
+    existing = _primary_submission(student)
 
     # Submission lock / Top 400 resubmit window (students/idea_window.py).
     from students.idea_window import edit_mode
@@ -1393,7 +1404,7 @@ def my_idea(request):
     from students.models import TeamMembership, IdeaSuggestion
 
     # First check own submissions
-    submission = IdeaSubmission.objects.filter(student=student).order_by('-created_at').first()
+    submission = _primary_submission(student)
 
     # If no own submission, check if member of a team — show leader's submission
     team_role = None
@@ -1404,7 +1415,7 @@ def my_idea(request):
             # Find leader's submission
             leader_membership = membership.team.memberships.filter(role='leader').select_related('student').first()
             if leader_membership and leader_membership.student:
-                submission = IdeaSubmission.objects.filter(student=leader_membership.student).order_by('-created_at').first()
+                submission = _primary_submission(leader_membership.student)
 
     if not submission:
         # If member with no leader submission, show waiting message

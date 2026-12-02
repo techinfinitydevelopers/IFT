@@ -7,8 +7,16 @@
         <h2 style="font-size:1.1rem;font-weight:700;margin:0;">My Tickets</h2>
         <p style="font-size:0.85rem;color:#666;margin:2px 0 0;">Raise a query and track its progress.</p>
     </div>
+    {% if can_raise %}
     <a href="{% url 'students:raise_ticket' %}" class="btn-primary-ift"><span class="material-symbols-outlined" style="font-size:18px;">add</span> Need Help</a>
+    {% endif %}
 </div>
+{% if not can_raise %}
+<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 16px;background:#F5F0FB;border:1px solid #E2D4F3;border-radius:12px;margin-bottom:1.25rem;font-size:0.85rem;color:#3B1A63;">
+    <span class="material-symbols-outlined" style="color:#5E2A97;">info</span>
+    <div>Raising new tickets is now available only for <strong>TOP 400</strong> participants. You can still view and reply to your existing tickets below.</div>
+</div>
+{% endif %}
 
 <div class="card-box p-0" style="overflow:hidden;">
     <div style="overflow-x:auto;">

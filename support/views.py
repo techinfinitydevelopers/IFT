@@ -128,14 +128,44 @@ def is_staff_or_superuser(user):
 
 # ── user side (student + school) ─────────────────────────────────────────────
 
+def can_raise_ticket(user):
+    """After the Top 400 results release, only students whose idea (own or
+    their team leader's) is in the Top 400 may raise NEW tickets. Schools,
+    staff and everyone before the release are unaffected. Existing tickets
+    stay viewable/replyable."""
+    if _role(user) != 'student':
+        return True
+    from admins.models import ResultsRelease
+    if not ResultsRelease.is_live():
+        return True
+    from students.models import IdeaSubmission, TeamMembership
+    student = getattr(user, 'student_profile', None)
+    if student is None:
+        return False
+    owner_ids = {student.id}
+    m = TeamMembership.objects.filter(student=student, status='active').select_related('team').first()
+    if m:
+        lead = m.team.memberships.filter(role='leader').values_list('student_id', flat=True).first()
+        if lead:
+            owner_ids.add(lead)
+    return (IdeaSubmission.objects.filter(student_id__in=owner_ids)
+            .filter(Q(ai_evaluation__is_top_400=True) | Q(ai_evaluation__is_top_100=True)
+                    | Q(ai_evaluation__is_top_12=True)).exists())
+
+
 @login_required
 def my_tickets(request):
     tickets = Ticket.objects.filter(created_by=request.user)
-    return render(request, 'support/my_tickets.html', {'tickets': tickets})
+    return render(request, 'support/my_tickets.html', {
+        'tickets': tickets, 'can_raise': can_raise_ticket(request.user)})
 
 
 @login_required
 def raise_ticket(request):
+    if not can_raise_ticket(request.user):
+        messages.info(request, 'Raising new tickets is now available only for TOP 400 participants. '
+                               'You can still view and reply to your existing tickets.')
+        return redirect('students:my_tickets')
     if request.method == 'POST':
         subject = (request.POST.get('subject') or '').strip()
         category = request.POST.get('category') or 'other'
