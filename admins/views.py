@@ -1251,6 +1251,19 @@ def download_template(request):
     return response
 
 
+def _match_school_by_name(name):
+    """Registered School whose name matches `name` ignoring case, spaces and
+    punctuation — only when exactly ONE school matches, else None."""
+    import re as _re
+    norm = lambda x: _re.sub(r'[^a-z0-9]+', ' ', (x or '').lower()).strip()
+    key = norm(name)
+    if not key:
+        return None
+    first = key.split()[0]
+    cands = [sc for sc in School.objects.filter(name__icontains=first) if norm(sc.name) == key]
+    return cands[0] if len(cands) == 1 else None
+
+
 @csrf_exempt
 @login_required
 @user_passes_test(is_staff_or_superuser)
@@ -1323,15 +1336,24 @@ def bulk_upload_ideas(request):
                     user.set_unusable_password()
                     user.save()
 
+                # Link to the registered School account when the name matches
+                # (case/punctuation-insensitive, unique match only) — otherwise
+                # the student never shows on that school's dashboard.
+                school_obj = _match_school_by_name(school_name)
+
                 # Get or create student
                 student, _ = Student.objects.get_or_create(
                     user=user,
                     defaults={
-                        'school_name': school_name or 'Unknown',
+                        'school': school_obj,
+                        'school_name': (school_obj.name if school_obj else school_name) or 'Unknown',
                         'grade': grade or 'N/A',
                         'student_id': f'BULK-{uuid.uuid4().hex[:8].upper()}',
                     }
                 )
+                if school_obj and student.school_id is None:
+                    student.school = school_obj
+                    student.save(update_fields=['school'])
 
                 IdeaSubmission.objects.create(
                     student=student,
