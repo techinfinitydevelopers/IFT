@@ -4403,6 +4403,16 @@ def report_students_export(request):
         'Coordinator Name', 'Coordinator Mobile', 'Principal Name',
         'Lead Source', 'Paid/Unpaid',
     ]
+    # Latest evaluator assignment per submission, loaded ONCE (was one query
+    # per student -> ~1100 queries, export took 200s and timed out).
+    _ev_map = {}
+    for ea in (EvaluatorAssignment.objects.select_related('evaluator')
+               .order_by('submission_id', '-evaluated_on')):
+        if ea.submission_id not in _ev_map:
+            _ev_map[ea.submission_id] = (
+                (ea.evaluator.get_full_name() or ea.evaluator.username),
+                (ea.score if ea.score is not None else ''))
+
     rows = []
     for st in students_list:
         school = st.school
@@ -4415,7 +4425,7 @@ def report_students_export(request):
                 ev = s.ai_evaluation
             except Exception:
                 ev = None
-            ev_name, ev_score = _evaluator_for(s)
+            ev_name, ev_score = _ev_map.get(s.id, ('', ''))
         else:
             ev, ev_name, ev_score = None, '', ''
         state = (school.state if school else st.state) or ''
