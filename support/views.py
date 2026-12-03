@@ -150,7 +150,7 @@ def can_raise_ticket(user):
             owner_ids.add(lead)
     return (IdeaSubmission.objects.filter(student_id__in=owner_ids)
             .filter(Q(ai_evaluation__is_top_400=True) | Q(ai_evaluation__is_top_100=True)
-                    | Q(ai_evaluation__is_top_12=True)).exists())
+                    | Q(ai_evaluation__is_top_12=True) | Q(resubmit_invited=True)).exists())
 
 
 @login_required

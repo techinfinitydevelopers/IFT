@@ -100,7 +100,8 @@ class Command(BaseCommand):
         # while ranks are still hidden, regardless of the calendar date.
         from admins.models import ResultsRelease
         if RESUBMIT_REMINDER_DATE <= today <= RESUBMIT_DEADLINE and ResultsRelease.is_live():
-            evals = (AIEvaluation.objects.filter(is_top_400=True,
+            from django.db.models import Q
+            evals = (AIEvaluation.objects.filter(Q(is_top_400=True) | Q(submission__resubmit_invited=True),
                                                  submission__resubmitted_at__isnull=True)
                      .select_related('submission__student__user'))
             for e in evals:

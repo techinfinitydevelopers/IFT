@@ -349,6 +349,10 @@ class IdeaSubmission(models.Model):
     # True when the draft was published by the post-deadline auto-publish job
     # (manage.py auto_publish_drafts) rather than by the student.
     auto_published = models.BooleanField(default=False)
+    # Invited to the Top 400 Edit & Resubmit round WITHOUT being in the Top 400
+    # (late uploads that scored above the cut-off after the list was frozen).
+    # Gets resubmit / mentorship / tickets like Top 400; never counted in it.
+    resubmit_invited = models.BooleanField(default=False)
 
     # AI Processing
     ai_processed = models.BooleanField(default=False)

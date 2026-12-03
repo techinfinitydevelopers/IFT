@@ -325,8 +325,11 @@ def dashboard(request):
             pass
     # After the Top 400 release: participants NOT in the Top 400 get the
     # "Your Journey Doesn't End Here" / Code AI certificate popup.
+    resubmit_invited = bool(results_published and latest_submission
+                            and getattr(latest_submission, 'resubmit_invited', False) and not top400_badge)
+    mentorship_eligible = top400_badge or resubmit_invited
     show_not400_popup = bool(results_published and latest_submission
-                             and latest_submission.status != 'draft' and not top400_badge)
+                             and latest_submission.status != 'draft' and not mentorship_eligible)
 
     # Phases/timeline — status computed live from today's date.
     try:
@@ -402,6 +405,8 @@ def dashboard(request):
         'top400_badge': top400_badge,
         'top100_badge': top100_badge,
         'top12_badge': top12_badge,
+        'mentorship_eligible': mentorship_eligible,
+        'resubmit_invited': resubmit_invited,
         'show_not400_popup': show_not400_popup,
         'results_published': results_published,
         'phases': phases,
@@ -443,7 +448,8 @@ def _primary_submission(student):
     if student is None:
         return None
     return (IdeaSubmission.objects.filter(student=student)
-            .order_by(F('ai_evaluation__is_top_400').desc(nulls_last=True), '-created_at').first())
+            .order_by(F('ai_evaluation__is_top_400').desc(nulls_last=True), '-resubmit_invited',
+                      '-created_at').first())
 
 def _send_branded_email_async(subject, to_email, template, context):
     """Fire-and-forget branded email on a background thread so slow ZeptoMail

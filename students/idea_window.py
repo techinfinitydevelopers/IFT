@@ -70,7 +70,7 @@ def can_resubmit(submission):
     return (submission is not None
             and submission.status != 'draft'
             and resubmit_window_open()
-            and is_top_400(submission))
+            and (is_top_400(submission) or getattr(submission, 'resubmit_invited', False)))
 
 
 def can_edit(submission):

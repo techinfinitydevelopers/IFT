@@ -1024,7 +1024,8 @@ def top100_candidates():
 def pending_resubmit_reevaluations():
     """Top 400 ideas resubmitted AFTER their latest AI evaluation."""
     from django.db.models import F
-    return (AIEvaluation.objects.filter(is_top_400=True,
+    from django.db.models import Q
+    return (AIEvaluation.objects.filter(Q(is_top_400=True) | Q(submission__resubmit_invited=True),
                                         submission__resubmitted_at__isnull=False,
                                         evaluated_at__lt=F('submission__resubmitted_at'))
             .select_related('submission'))

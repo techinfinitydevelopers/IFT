@@ -83,6 +83,13 @@ class Command(BaseCommand):
 
         key = f'boot_{day.isoformat()}'
         top, _, _, _ = recipient_sets()
+        # + students invited to the resubmit round without being in the Top 400
+        from students.models import IdeaSubmission, TeamMembership
+        inv = set(IdeaSubmission.objects.filter(resubmit_invited=True).values_list('student_id', flat=True))
+        teams = TeamMembership.objects.filter(role='leader', student_id__in=inv).values_list('team_id', flat=True)
+        inv |= set(TeamMembership.objects.filter(team_id__in=teams, status='active', student__isnull=False)
+                   .values_list('student_id', flat=True))
+        top = top | inv
         done = set(MilestoneEmailLog.objects.filter(milestone=key).values_list('student_id', flat=True))
         by_email, no_email = {}, 0
         for st in Student.objects.filter(id__in=top - done).select_related('user'):
