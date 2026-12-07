@@ -1437,10 +1437,15 @@ def my_idea(request):
     results_published = ResultsRelease.is_live()
     ai_score = None
     ai_rank = None
+    score_is_original = False
     if results_published:
         try:
             ev = submission.ai_evaluation
             ai_score = ev.final_score
+            # Resubmitted but not yet re-evaluated -> the score is still the
+            # ORIGINAL idea's score; say so on the card.
+            score_is_original = bool(submission.resubmitted_at and ev.evaluated_at
+                                     and ev.evaluated_at < submission.resubmitted_at)
             ai_rank = ev.rank
         except:
             pass
@@ -1486,6 +1491,7 @@ def my_idea(request):
         'resubmit_deadline': resubmit_deadline(),
         'ai_score': ai_score,
         'ai_rank': ai_rank,
+        'score_is_original': score_is_original,
         'results_published': results_published,
         'team_members': team_members,
         'files': files,

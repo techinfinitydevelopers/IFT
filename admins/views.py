@@ -4935,9 +4935,16 @@ def _certificate_recipients(cert_type):
         for e in top100_evals().select_related('submission__student__user'):
             add_student(e.submission.student)
     elif cert_type == 'top400':
-        for e in (AIEvaluation.objects.filter(is_top_400=True)
-                  .select_related('submission__student__user')):
-            add_student(e.submission.student)
+        # Whole team made the Top 400 -> owner AND active teammates.
+        from students.models import TeamMembership
+        owner_ids = set(AIEvaluation.objects.filter(is_top_400=True)
+                        .values_list('submission__student_id', flat=True))
+        ids = set(owner_ids)
+        team_ids = TeamMembership.objects.filter(role='leader', student_id__in=owner_ids).values_list('team_id', flat=True)
+        ids.update(TeamMembership.objects.filter(team_id__in=team_ids, status='active', student__isnull=False)
+                   .values_list('student_id', flat=True))
+        for s in Student.objects.filter(id__in=ids).select_related('user'):
+            add_student(s)
     elif cert_type == 'school_champion':
         for e in top100_evals().select_related(
                 'submission__student__school',
@@ -4981,6 +4988,7 @@ def _send_certificate(cert_type, name, email, student=None, school=None,
             {
                 'name': name,
                 'cert_heading': copy['heading'],
+                'show_feedback_line': cert_type == 'top400',
                 'body_text': copy['body'].format(name=name),
             },
             attachments=[(certificate_filename(name, cert_type), pdf, 'application/pdf')],
