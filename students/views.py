@@ -272,10 +272,14 @@ def dashboard(request):
     membership = TeamMembership.objects.filter(student=student).select_related('team').first()
     if membership:
         team_role = membership.role
-        if not latest_submission and team_role == 'member':
+        if team_role == 'member' and not _is_selected(latest_submission):
+            # Member with no idea, or own idea not selected: show the team
+            # leader's idea when there is none of their own OR it is Top 400.
             leader_membership = membership.team.memberships.filter(role='leader').select_related('student').first()
             if leader_membership and leader_membership.student:
-                latest_submission = _primary_submission(leader_membership.student)
+                _lead_sub = _primary_submission(leader_membership.student)
+                if not latest_submission or _is_selected(_lead_sub):
+                    latest_submission = _lead_sub
 
     # Submission stats
     total = submissions.count()
@@ -438,6 +442,18 @@ def dashboard(request):
 
 import threading
 
+
+
+def _is_selected(sub):
+    """Idea is in the Top 400 (or invited to the resubmit round)."""
+    if sub is None:
+        return False
+    try:
+        if sub.ai_evaluation.is_top_400:
+            return True
+    except Exception:
+        pass
+    return bool(getattr(sub, 'resubmit_invited', False))
 
 
 def _primary_submission(student):
@@ -1417,11 +1433,13 @@ def my_idea(request):
     membership = TeamMembership.objects.filter(student=student).select_related('team').first()
     if membership:
         team_role = membership.role
-        if not submission and team_role == 'member':
-            # Find leader's submission
+        if team_role == 'member' and not _is_selected(submission):
+            # No own idea, or own idea not selected while the team's is Top 400
             leader_membership = membership.team.memberships.filter(role='leader').select_related('student').first()
             if leader_membership and leader_membership.student:
-                submission = _primary_submission(leader_membership.student)
+                _lead_sub = _primary_submission(leader_membership.student)
+                if not submission or _is_selected(_lead_sub):
+                    submission = _lead_sub
 
     if not submission:
         # If member with no leader submission, show waiting message
