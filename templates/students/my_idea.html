@@ -613,6 +613,50 @@
                         </div>
                     </div>
 
+                    {% if eval_idea_params %}
+                    <!-- Evaluation Breakdown (parameter-wise, visible after results release) -->
+                    <div class="ev-break">
+                        <div class="ev-head">
+                            <span class="material-symbols-outlined">insights</span>
+                            <div>
+                                <h3>Evaluation Breakdown</h3>
+                                <p>{% if score_is_original %}Breakdown of your original idea. {% endif %}Your score out of 10 on each evaluation parameter, with feedback.</p>
+                            </div>
+                        </div>
+                        {% if eval_disqualified %}
+                        <p class="ev-dq">Your idea was not scored because its answers did not consistently describe the same idea.</p>
+                        {% else %}
+                        <div class="ev-group">Idea Parameters</div>
+                        <div class="ev-grid">
+                            {% for p in eval_idea_params %}
+                            <div class="ev-box"><div class="ev-label">{{ p.label }} <span class="ev-score">{{ p.score }}/10</span></div>{% if p.just %}<div class="ev-just">{{ p.just }}</div>{% endif %}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="ev-group">Team Parameters</div>
+                        <div class="ev-grid">
+                            {% for p in eval_team_params %}
+                            <div class="ev-box"><div class="ev-label">{{ p.label }} <span class="ev-score">{{ p.score }}/10</span></div>{% if p.just %}<div class="ev-just">{{ p.just }}</div>{% endif %}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <style>
+                        .ev-break{background:#fff;border:1px solid #ece6f5;border-radius:16px;padding:22px 24px;margin-top:24px;}
+                        .ev-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:6px;}
+                        .ev-head .material-symbols-outlined{color:#5E2A97;background:#f3eefb;border-radius:12px;padding:8px;font-size:22px;}
+                        .ev-head h3{margin:0;font-size:1.05rem;font-weight:700;color:#1e1b2e;}
+                        .ev-head p{margin:2px 0 0;font-size:0.82rem;color:#64748b;}
+                        .ev-group{font-size:0.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 10px;}
+                        .ev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+                        .ev-box{background:#f8f7fb;border:1px solid #efeaf6;border-radius:12px;padding:14px 16px;}
+                        .ev-label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;color:#5E2A97;font-size:0.92rem;}
+                        .ev-score{background:#5E2A97;color:#fff;border-radius:6px;padding:2px 8px;font-size:0.8rem;white-space:nowrap;}
+                        .ev-just{margin-top:8px;font-size:0.84rem;line-height:1.55;color:#475569;}
+                        .ev-dq{margin:12px 0 0;font-size:0.86rem;color:#b45309;}
+                        @media(max-width:768px){.ev-grid{grid-template-columns:1fr;}.ev-break{padding:18px 16px;}}
+                    </style>
+                    {% endif %}
+
                     {% if my_suggestions %}
                     <!-- My Suggestions History (Member view) -->
                     <div style="background:#fff;border-radius:16px;padding:28px;box-shadow:0 2px 12px rgba(0,0,0,0.04);border:1px solid #eee;margin-top:24px;">

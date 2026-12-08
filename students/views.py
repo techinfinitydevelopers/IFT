@@ -1456,6 +1456,8 @@ def my_idea(request):
     ai_score = None
     ai_rank = None
     score_is_original = False
+    eval_idea_params = eval_team_params = None
+    eval_disqualified = False
     if results_published:
         try:
             ev = submission.ai_evaluation
@@ -1464,6 +1466,18 @@ def my_idea(request):
             # ORIGINAL idea's score; say so on the card.
             score_is_original = bool(submission.resubmitted_at and ev.evaluated_at
                                      and ev.evaluated_at < submission.resubmitted_at)
+            # Parameter-wise breakdown (score /10 + AI feedback) — same data the
+            # admin sees; shown to the student after results are released.
+            def _p(label, key):
+                return {'label': label, 'score': getattr(ev, f'{key}_score', 0) or 0,
+                        'just': (getattr(ev, f'{key}_justification', '') or '').strip()}
+            eval_idea_params = [_p('Uniqueness', 'uniqueness'), _p('Ease of Implementation', 'ease_of_implementation'),
+                                _p('Feasibility', 'feasibility'), _p('Impact', 'impactful'),
+                                _p('Sustainability', 'sustainable')]
+            eval_team_params = [_p('Conceptual Clarity', 'conceptual_clarity'), _p('Empathy', 'empathy'),
+                                _p('Creativity', 'creativity'), _p('Communication', 'communication'),
+                                _p('Flexible Thinking', 'flexible_thinking')]
+            eval_disqualified = ev.is_disqualified
             ai_rank = ev.rank
         except:
             pass
@@ -1510,6 +1524,9 @@ def my_idea(request):
         'ai_score': ai_score,
         'ai_rank': ai_rank,
         'score_is_original': score_is_original,
+        'eval_idea_params': eval_idea_params,
+        'eval_team_params': eval_team_params,
+        'eval_disqualified': eval_disqualified,
         'results_published': results_published,
         'team_members': team_members,
         'files': files,
