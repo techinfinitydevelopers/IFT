@@ -19,6 +19,7 @@ urlpatterns = [
     path('submissions/classic/', views.all_submissions_classic, name='all_submissions_classic'),
     path('submission/<int:submission_id>/', views.submission_detail, name='submission_detail'),
     path('submission/<int:submission_id>/classic/', views.submission_detail_v2, name='submission_detail_classic'),
+    path('submission/<int:submission_id>/original/', views.submission_original, name='submission_original'),
     path('submission/<int:submission_id>/preview.json', views.submission_preview_json, name='submission_preview_json'),
     path('submission/<int:submission_id>/update-status/', views.update_submission_status, name='update_submission_status'),
     path('submission/<int:submission_id>/regenerate-ai/', views.regenerate_ai_summary, name='regenerate_ai_summary'),

@@ -918,6 +918,14 @@
                         Top 400
                         <span class="tab-count">{{ top_400_count }}</span>
                     </button>
+                    <button class="tab-btn" onclick="showTab('top100prev', this)">
+                        Top 100 (Preview)
+                        <span class="tab-count">{{ top100_preview|length }}</span>
+                    </button>
+                    <button class="tab-btn" onclick="showTab('resubmitted', this)">
+                        Resubmitted
+                        <span class="tab-count">{{ resubmitted_rows|length }}</span>
+                    </button>
                 </div>
 
                 <!-- Top 400 Tab -->
@@ -963,6 +971,7 @@
                                 </td>
                                 <td>
                                     <a href="{% url 'admins:submission_detail' e.id %}" class="idea-title" title="{{ e.title }}">{{ e.title }}</a>
+                                    {% if e.resubmitted %}<span style="display:inline-flex;align-items:center;font-size:0.6rem;padding:1px 6px;border-radius:999px;margin-left:4px;vertical-align:middle;font-weight:600;{% if e.reevaluated %}background:#dcfce7;color:#15803d;{% else %}background:#ffedd5;color:#c2410c;{% endif %}">{% if e.reevaluated %}Resubmitted · re-evaluated{% else %}Resubmitted · pending re-eval{% endif %}</span>{% endif %}
                                     {% if e.is_shortlisted %}
                                     <span style="display:inline-flex;align-items:center;gap:2px;font-size:0.6rem;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#d97706;font-weight:600;margin-left:4px;vertical-align:middle;">
                                         <span class="material-symbols-outlined" style="font-size:11px;">star</span>
@@ -991,6 +1000,63 @@
                         <p class="empty-sub">Rankings will appear here once submissions are evaluated</p>
                     </div>
                     {% endif %}
+                </div>
+
+                <!-- Top 100 PREVIEW Tab (nothing is released from here) -->
+                <div id="top100prev" class="tab-panel">
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 4px;">
+                        <div style="font-size:0.82rem;color:#475569;max-width:640px;">
+                            <strong>Preview only:</strong> the 100 ideas the <em>Release Top 100</em> button would select right now — best 100 of the Top 400 by current AI score (resubmitted ideas use their new score once re-evaluated). Nothing is released or emailed from here.
+                            <div style="margin-top:6px;">{% for z, c in top100_zones %}<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 10px;border-radius:999px;background:#f1f5f9;font-weight:600;font-size:0.75rem;">{{ z }}: {{ c }}</span>{% endfor %}</div>
+                        </div>
+                        <a href="{% url 'admins:export_top_400' %}?preview=top100" class="btn-action btn-success-action" style="text-decoration:none;"><span class="material-symbols-outlined">download</span> Export Preview</a>
+                    </div>
+                    {% if top100_preview %}
+                    <div class="table-responsive">
+                    <table class="custom-table">
+                        <thead><tr><th style="width:60px;">#</th><th style="width:120px;">AI Score</th><th>Idea Title</th><th>Team</th><th style="width:110px;">Zone</th><th style="text-align:center;width:60px;"></th></tr></thead>
+                        <tbody>
+                        {% for e in top100_preview %}
+                            <tr>
+                                <td><span class="rank-badge rank-default">{{ e.pos }}</span></td>
+                                <td><span class="score-value {% if e.score >= 70 %}high{% elif e.score >= 50 %}medium{% else %}low{% endif %}">{{ e.score }}</span></td>
+                                <td><a href="{% url 'admins:submission_detail' e.id %}" class="idea-title" title="{{ e.title }}">{{ e.title }}</a> {% if e.resubmitted %}<span style="display:inline-flex;align-items:center;font-size:0.6rem;padding:1px 6px;border-radius:999px;margin-left:4px;vertical-align:middle;font-weight:600;{% if e.reevaluated %}background:#dcfce7;color:#15803d;{% else %}background:#ffedd5;color:#c2410c;{% endif %}">{% if e.reevaluated %}Resubmitted · re-evaluated{% else %}Resubmitted · pending re-eval{% endif %}</span>{% endif %}</td>
+                                <td><p class="student-name">{{ e.name }}</p>{% if e.school_name %}<p class="student-school">{{ e.school_name }}</p>{% endif %}</td>
+                                <td>{{ e.zone }}</td>
+                                <td style="text-align:center;"><a href="{% url 'admins:submission_detail' e.id %}" class="btn-view" title="View Details"><span class="material-symbols-outlined">visibility</span></a></td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                    {% else %}<div class="empty-state"><p>No Top 400 ideas yet</p></div>{% endif %}
+                </div>
+
+                <!-- Resubmitted Tab -->
+                <div id="resubmitted" class="tab-panel">
+                    <p style="font-size:0.82rem;color:#475569;padding:14px 4px 4px;"><strong>View new idea</strong> = what the student resubmitted (current). <strong>View original</strong> = the idea as it was before resubmission (side by side with the new one).</p>
+                    {% if resubmitted_rows %}
+                    <div class="table-responsive">
+                    <table class="custom-table">
+                        <thead><tr><th>Idea Title</th><th>Team</th><th style="width:150px;">Resubmitted</th><th style="width:110px;">Old Score</th><th style="width:150px;">New Score</th><th style="width:220px;"></th></tr></thead>
+                        <tbody>
+                        {% for r in resubmitted_rows %}
+                            <tr>
+                                <td><a href="{% url 'admins:submission_detail' r.id %}" class="idea-title" title="{{ r.title }}">{{ r.title|truncatechars:40 }}</a>{% if r.invited %} <span style="font-size:0.6rem;padding:1px 6px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-weight:600;">Invited (not Top 400)</span>{% endif %}</td>
+                                <td><p class="student-name">{{ r.name }}</p>{% if r.school_name %}<p class="student-school">{{ r.school_name }}</p>{% endif %}</td>
+                                <td style="font-size:0.8rem;">{{ r.resubmitted_at|date:"d M, g:i A" }}</td>
+                                <td>{{ r.old_score|default_if_none:"—" }}</td>
+                                <td>{% if r.reevaluated %}<strong>{{ r.new_score }}</strong>{% else %}<span style="font-size:0.75rem;color:#c2410c;font-weight:600;">Pending re-eval</span>{% endif %}</td>
+                                <td style="white-space:nowrap;">
+                                    <a href="{% url 'admins:submission_detail' r.id %}" style="font-size:0.78rem;font-weight:600;margin-right:10px;">View new idea</a>
+                                    {% if r.has_original %}<a href="{% url 'admins:submission_original' r.id %}" style="font-size:0.78rem;font-weight:600;">View original</a>{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                    {% else %}<div class="empty-state"><span class="material-symbols-outlined">edit_note</span><p>No ideas resubmitted yet</p></div>{% endif %}
                 </div>
 
             </div>

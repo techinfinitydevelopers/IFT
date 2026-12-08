@@ -957,7 +957,11 @@ def rankings_view(request):
     def row(e):
         t = e.submission.title or e.submission.q3_solution_simple or e.submission.q2_exact_problem or 'Untitled'
         eval_assignment = assignment_by_sub.get(e.submission_id)
+        sub = e.submission
+        resub = bool(sub.resubmitted_at)
         return {
+            'resubmitted': resub,
+            'reevaluated': bool(resub and e.evaluated_at and e.evaluated_at >= sub.resubmitted_at),
             'score': e.final_score,
             'evaluator_score': eval_assignment.score if eval_assignment else None,
             'is_shortlisted': eval_assignment.is_shortlisted if eval_assignment else False,
@@ -970,16 +974,52 @@ def rankings_view(request):
     normal_data = [row(e) for e in normal_list]
 
     from admins.models import ResultsRelease
-    from ai_assistant.evaluator import pending_resubmit_reevaluations
+    from ai_assistant.evaluator import pending_resubmit_reevaluations, TOP100_ORDER
     from django.conf import settings as _settings
     rel = ResultsRelease.load()
+
+    # ---- Top 100 PREVIEW: exactly who the Release would pick right now
+    # (best 100 of the frozen Top 400 by current AI score, same tie-breakers).
+    import collections
+    _prev = list(AIEvaluation.objects.filter(is_top_400=True, is_disqualified=False)
+                 .select_related('submission__student__user', 'submission__student__school')
+                 .order_by(*TOP100_ORDER)[:100])
+    top100_preview = []
+    for i, e in enumerate(_prev, 1):
+        sub = e.submission
+        zone = _state_to_zone(_submission_state(sub), _submission_city(sub))
+        top100_preview.append({'pos': i, 'zone': zone,
+                               'school_name': sub.student.school_display_name, **row(e)})
+    top100_zones = collections.Counter(r['zone'] for r in top100_preview).most_common()
+
+    # ---- Resubmitted ideas (Top 400 + invited): new vs original score
+    from students.models import IdeaSnapshot
+    _snap = {sn.submission_id: sn for sn in IdeaSnapshot.objects.filter(kind='pre_resubmit')}
+    resubmitted_rows = []
+    for sub in (IdeaSubmission.objects.filter(resubmitted_at__isnull=False)
+                .select_related('student__user', 'student__school', 'ai_evaluation')
+                .order_by('-resubmitted_at')):
+        ev = getattr(sub, 'ai_evaluation', None)
+        sn = _snap.get(sub.id)
+        resubmitted_rows.append({
+            'id': sub.id, 'title': sub.title or 'Untitled',
+            'name': get_team_name(sub.student), 'school_name': sub.student.school_display_name,
+            'resubmitted_at': sub.resubmitted_at,
+            'old_score': (sn.ai_evaluation or {}).get('final_score') if sn else None,
+            'new_score': ev.final_score if ev else None,
+            'reevaluated': bool(ev and ev.evaluated_at and ev.evaluated_at >= sub.resubmitted_at),
+            'has_original': bool(sn), 'invited': sub.resubmit_invited,
+        })
+
     context = {
+        'top100_preview': top100_preview,
+        'top100_zones': top100_zones,
+        'resubmitted_rows': resubmitted_rows,
         'top100_published': rel.is_published and rel.top100_published,
         'top100_published_at': rel.top100_published_at,
         'top100_count': AIEvaluation.objects.filter(is_top_100=True).count(),
         'top100_unlocked': getattr(_settings, 'TOP100_RELEASE_ENABLED', False),
-        'resubmitted_count': IdeaSubmission.objects.filter(resubmitted_at__isnull=False,
-                                                           ai_evaluation__is_top_400=True).count(),
+        'resubmitted_count': len(resubmitted_rows),
         'pending_reeval_count': pending_resubmit_reevaluations().count() if rel.is_published else 0,
         'top_400_evaluations': top_400_data,
         'normal_evaluations': normal_data,
@@ -992,6 +1032,29 @@ def rankings_view(request):
     }
 
     return render(request, 'admins/rankings_v3.html', context)
+
+
+@login_required
+@user_passes_test(is_staff_or_superuser)
+def submission_original(request, submission_id):
+    """Read-only view of the ORIGINAL (pre-resubmit) idea snapshot."""
+    from students.models import IdeaSnapshot
+    sub = get_object_or_404(IdeaSubmission.objects.select_related('student__user', 'student__school'), id=submission_id)
+    snap = IdeaSnapshot.objects.filter(submission=sub, kind='pre_resubmit').first()
+    labels = [('q1_target_group', 'Q1 - Target Group & Struggle'), ('q2_exact_problem', 'Q2 - Exact Problem'),
+              ('q3_solution_simple', 'Q3 - Solution'), ('q4_differentiation', 'Q4 - Differentiation'),
+              ('q5_build_steps', 'Q5 - Build Steps'), ('q6_resources', 'Q6 - Resources'),
+              ('q7_positive_change', 'Q7 - Positive Change'), ('q8_challenges', 'Q8 - Challenges'),
+              ('q9_team_fit', 'Q9 - Team Fit'), ('q10_feedback', 'Q10 - Feedback'),
+              ('q11_creative_element', 'Q11 - Creative Element'), ('q12_pitch', 'Q12 - Pitch')]
+    data = snap.data if snap else {}
+    answers = [(lbl, data.get(f, '')) for f, lbl in labels]
+    current = [(lbl, getattr(sub, f, '') or '') for f, lbl in labels]
+    return render(request, 'admins/submission_original.html', {
+        'sub': sub, 'snap': snap, 'data': data,
+        'rows': [(lbl, o, c) for (lbl, o), (_, c) in zip(answers, current)],
+        'old_score': (snap.ai_evaluation or {}).get('final_score') if snap else None,
+    })
 
 
 def _start_result_emails():
@@ -1162,7 +1225,15 @@ def export_top_400(request):
     if n not in (12, 100, 400):
         n = 400
 
-    evaluations = get_top_n(n).select_related(
+    if request.GET.get('preview') == 'top100':
+        from ai_assistant.evaluator import TOP100_ORDER
+        evaluations = (AIEvaluation.objects.filter(is_top_400=True, is_disqualified=False)
+                       .select_related('submission__student__user', 'submission__student__school',
+                                       'submission__ai_summary')
+                       .order_by(*TOP100_ORDER)[:100])
+        n = 100
+    else:
+        evaluations = get_top_n(n).select_related(
         'submission__student__school', 'submission__ai_summary'
     ).order_by('rank')
     # Drop test/QA accounts from the ranking export.
