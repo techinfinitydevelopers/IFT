@@ -304,6 +304,25 @@
             overflow: hidden;
         }
 
+
+        /* ── Top 100 preview header ── */
+        .pv-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:18px 20px 12px;}
+        .pv-info{display:flex;gap:10px;align-items:flex-start;background:#f5f3ff;border:1px solid #e4dcfb;border-radius:12px;padding:10px 14px;flex:1 1 420px;min-width:0;}
+        .pv-ico{color:#7c3aed;font-size:20px;margin-top:1px;}
+        .pv-title{margin:0;font-size:0.82rem;font-weight:600;color:#3b1a63;}
+        .pv-sub{margin:2px 0 0;font-size:0.76rem;color:#64748b;}
+        .pv-export{text-decoration:none;white-space:nowrap;}
+        .pv-zones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 20px 16px;}
+        .pv-zlabel{font-size:0.72rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin-right:4px;}
+        .pv-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:0.76rem;font-weight:600;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;}
+        .pv-chip b{font-weight:800;}
+        .pv-north{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;}
+        .pv-south{background:#ecfdf5;color:#047857;border-color:#a7f3d0;}
+        .pv-east{background:#fff7ed;color:#c2410c;border-color:#fed7aa;}
+        .pv-west{background:#fdf2f8;color:#be185d;border-color:#fbcfe8;}
+        .pv-central{background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe;}
+        .pv-northeast{background:#f0fdfa;color:#0f766e;border-color:#99f6e4;}
+        .pv-unknown{background:#f8fafc;color:#64748b;}
         /* ── Tabs ── */
         .tab-bar {
             display: flex;
@@ -1004,12 +1023,19 @@
 
                 <!-- Top 100 PREVIEW Tab (nothing is released from here) -->
                 <div id="top100prev" class="tab-panel">
-                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 4px;">
-                        <div style="font-size:0.82rem;color:#475569;max-width:640px;">
-                            <strong>Preview only:</strong> the 100 ideas the <em>Release Top 100</em> button would select right now — best 100 of the Top 400 by current AI score (resubmitted ideas use their new score once re-evaluated). Nothing is released or emailed from here.
-                            <div style="margin-top:6px;">{% for z, c in top100_zones %}<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 10px;border-radius:999px;background:#f1f5f9;font-weight:600;font-size:0.75rem;">{{ z }}: {{ c }}</span>{% endfor %}</div>
+                    <div class="pv-head">
+                        <div class="pv-info">
+                            <span class="material-symbols-outlined pv-ico">info</span>
+                            <div>
+                                <p class="pv-title">Preview only — nothing is released or emailed from here</p>
+                                <p class="pv-sub">Best 100 of the Top 400 by current AI score. Resubmitted ideas use their new score once re-evaluated.</p>
+                            </div>
                         </div>
-                        <a href="{% url 'admins:export_top_400' %}?preview=top100" class="btn-action btn-success-action" style="text-decoration:none;"><span class="material-symbols-outlined">download</span> Export Preview</a>
+                        <a href="{% url 'admins:export_top_400' %}?preview=top100" class="btn-action btn-success-action pv-export"><span class="material-symbols-outlined">download</span> Export Preview</a>
+                    </div>
+                    <div class="pv-zones">
+                        <span class="pv-zlabel">Zone-wise</span>
+                        {% for z, c in top100_zones %}<span class="pv-chip pv-{{ z|lower }}">{{ z }} <b>{{ c }}</b></span>{% endfor %}
                     </div>
                     {% if top100_preview %}
                     <div class="table-responsive">
@@ -1034,7 +1060,7 @@
 
                 <!-- Resubmitted Tab -->
                 <div id="resubmitted" class="tab-panel">
-                    <p style="font-size:0.82rem;color:#475569;padding:14px 4px 4px;"><strong>View new idea</strong> = what the student resubmitted (current). <strong>View original</strong> = the idea as it was before resubmission (side by side with the new one).</p>
+                    <div class="pv-head"><div class="pv-info"><span class="material-symbols-outlined pv-ico">info</span><div><p class="pv-title">Ideas resubmitted by Top 400 students</p><p class="pv-sub"><b>View new idea</b> = what the student resubmitted. <b>View original</b> = before vs after, side by side.</p></div></div></div>
                     {% if resubmitted_rows %}
                     <div class="table-responsive">
                     <table class="custom-table">
