@@ -377,6 +377,17 @@
                 </div>
                 {% endif %}
 
+                {% if mentorship_eligible %}
+                <!-- Thin bar: Bootcamp slides (Top 400 + invited) -->
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:#FFF8E1;border:1px solid #F5D77A;border-radius:10px;padding:8px 14px;margin-bottom:12px;">
+                    <span style="display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:600;color:#2A1245;">
+                        <span class="material-symbols-outlined" style="font-size:20px;color:#5E2A97;">slideshow</span>
+                        IFT Idea Bootcamp session slides are now available.
+                    </span>
+                    <a href="{% url 'students:mentorship_slides' %}" style="background:#5E2A97;color:#fff;font-weight:600;font-size:0.8rem;padding:6px 16px;border-radius:8px;text-decoration:none;white-space:nowrap;">Check Now</a>
+                </div>
+                {% endif %}
+
                 {% if top400_resubmit_banner %}
                 <!-- Top 400 Edit & Resubmit (dismiss = hidden for this browser session only) -->
                 <div id="top400Banner" style="position:relative;background:linear-gradient(135deg,#5E2A97,#7B3FB5);border-radius:12px;padding:18px 52px 18px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">

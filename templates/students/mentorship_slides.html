@@ -1,0 +1,52 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>IFT Idea Bootcamp — Session Slides</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+<style>
+  :root{--p:#5E2A97;--dark:#2A1245}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f3f0f8;font-family:'Poppins',sans-serif;color:#1e1b2e;
+       -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .top{position:sticky;top:0;z-index:20;background:var(--dark);color:#fff;display:flex;align-items:center;
+       justify-content:space-between;gap:12px;padding:12px 20px}
+  .top a{color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:.88rem;font-weight:600}
+  .top h1{margin:0;font-size:1rem;font-weight:600}
+  .top .count{font-size:.8rem;color:#d8c9f0;white-space:nowrap}
+  .note{max-width:1100px;margin:16px auto 0;padding:0 16px;font-size:.8rem;color:#64748b;text-align:center}
+  .deck{max-width:1100px;margin:0 auto;padding:16px 16px 60px;display:flex;flex-direction:column;gap:18px}
+  .slide{position:relative;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 18px rgba(42,18,69,.12);
+         aspect-ratio:16/9}
+  .slide img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+  .num{position:absolute;right:10px;bottom:8px;background:rgba(42,18,69,.75);color:#fff;font-size:.72rem;
+       padding:2px 8px;border-radius:999px}
+  @media print{body *{display:none!important} body:after{content:"Printing is disabled.";display:block}}
+</style>
+</head>
+<body oncontextmenu="return false" ondragstart="return false">
+  <div class="top">
+    <a href="{% url 'students:dashboard' %}"><span class="material-symbols-outlined">arrow_back</span> Dashboard</a>
+    <h1>IFT Idea Bootcamp — Session Slides</h1>
+    <span class="count">{{ slide_nums|length }} slides</span>
+  </div>
+  <p class="note">For TOP 400 participants only. View-only — please do not share.</p>
+  <div class="deck">
+    {% for n in slide_nums %}
+    <div class="slide">
+      <img src="{% url 'students:mentorship_slide_image' n %}" alt="Slide {{ n }}" loading="lazy" draggable="false">
+      <span class="num">{{ n }} / {{ slide_nums|length }}</span>
+    </div>
+    {% endfor %}
+  </div>
+<script>
+  document.addEventListener('keydown', function(e){
+    var k=(e.key||'').toLowerCase();
+    if((e.ctrlKey||e.metaKey) && ['s','p','u'].indexOf(k)>-1){ e.preventDefault(); }
+  });
+</script>
+</body>
+</html>
