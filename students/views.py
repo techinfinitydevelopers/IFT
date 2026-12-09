@@ -522,7 +522,9 @@ def submit_idea(request):
     # Check if member (not leader) — block submission
     from students.models import TeamMembership
     membership = TeamMembership.objects.filter(student=student).first()
-    if membership and membership.role != 'leader':
+    # A member whose OWN idea is in the Top 400 (submitted before joining a
+    # team) edits/resubmits that idea, not the leader's.
+    if membership and membership.role != 'leader' and not _is_selected(_primary_submission(student)):
         # Member — cannot submit, but should still see modules + team progress.
         team = membership.team
         leader_membership = team.memberships.filter(role='leader').select_related('student').first()
@@ -4152,3 +4154,60 @@ def razorpay_webhook(request):
 
     print(f'[RAZORPAY WEBHOOK] Payment recorded for student {student.id} via webhook (order_id={order_id})', flush=True)
     return JsonResponse({'success': True, 'message': 'Payment recorded'})
+
+
+# ── Bootcamp slides: view-only for Top 400 (+ resubmit-invited) ──────────────
+from pathlib import Path as _Path
+_SLIDES_DIR = _Path(__file__).resolve().parent.parent / 'private_media' / 'bootcamp_slides'
+
+
+def _mentorship_eligible(user):
+    """Staff always; students only after the Top 400 release when their idea
+    (own, or their team leader's) is in the Top 400 / resubmit-invited."""
+    if user.is_staff or user.is_superuser:
+        return True
+    from admins.models import ResultsRelease
+    from students.models import TeamMembership
+    if not ResultsRelease.is_live():
+        return False
+    student = getattr(user, 'student_profile', None)
+    if student is None:
+        return False
+    if _is_selected(_primary_submission(student)):
+        return True
+    m = TeamMembership.objects.filter(student=student, status='active').select_related('team').first()
+    if m:
+        lead = m.team.memberships.filter(role='leader').select_related('student').first()
+        if lead and lead.student and _is_selected(_primary_submission(lead.student)):
+            return True
+    return False
+
+
+def _slide_files():
+    return sorted(_SLIDES_DIR.glob('slide_*.jpg')) if _SLIDES_DIR.exists() else []
+
+
+@login_required
+def mentorship_slides(request):
+    if not _mentorship_eligible(request.user):
+        messages.info(request, 'The Bootcamp slides are available only to TOP 400 participants.')
+        return redirect('students:dashboard')
+    resp = render(request, 'students/mentorship_slides.html', {
+        'slide_nums': range(1, len(_slide_files()) + 1)})
+    resp['Cache-Control'] = 'no-store, private'
+    return resp
+
+
+@login_required
+def mentorship_slide_image(request, n):
+    from django.http import FileResponse, Http404
+    if not _mentorship_eligible(request.user):
+        raise Http404()
+    files = _slide_files()
+    if not (1 <= n <= len(files)):
+        raise Http404()
+    resp = FileResponse(open(files[n - 1], 'rb'), content_type='image/jpeg')
+    resp['Cache-Control'] = 'private, no-store'
+    resp['Content-Disposition'] = 'inline'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    return resp
