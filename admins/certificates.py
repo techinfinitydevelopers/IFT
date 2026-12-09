@@ -51,7 +51,9 @@ CERTIFICATE_TYPES = {
         'label': 'School Champion (Top 100)',
         'description': 'Sent to each school that has a Top-100 student.',
         'file': 'school-champion.jpg',
-        'fx': 0.505, 'fy': 0.545, 'maxw': 0.34, 'is_rgb': True,
+        # Dec 2026: new "Certificate of Appreciation — Top 100 Schools" design
+        # (3508x2480 RGB). Name sits centred above the grey rule.
+        'fx': 0.500, 'fy': 0.533, 'maxw': 0.62, 'is_rgb': True,
         'active': True,
     },
 }
@@ -92,8 +94,8 @@ EMAIL_COPY = {
         ),
     },
     'school_champion': {
-        'subject': 'India\'s Future Tycoons — Certificate of Excellence',
-        'heading': 'Certificate of Excellence',
+        'subject': 'India\'s Future Tycoons — Certificate of Appreciation (Top 100 Schools)',
+        'heading': 'Certificate of Appreciation — Top 100 Schools',
         'body': (
             'This certificate is proudly presented to {name} in recognition of '
             'its outstanding contribution to nurturing innovation and '
