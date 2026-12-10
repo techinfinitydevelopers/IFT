@@ -66,9 +66,12 @@ def is_top_400(submission):
 
 
 def can_resubmit(submission):
-    """Top 400 idea, published, window open."""
+    """Top 400 idea, published, window open — and NOT resubmitted yet.
+    One resubmission only (client, 10 Dec): once resubmitted the idea is locked
+    so evaluation can start on it."""
     return (submission is not None
             and submission.status != 'draft'
+            and not submission.resubmitted_at
             and resubmit_window_open()
             and (is_top_400(submission) or getattr(submission, 'resubmit_invited', False)))
 
