@@ -396,3 +396,22 @@ class ResultsRelease(models.Model):
         """True once the Top 100 has been released."""
         obj = cls.objects.first()
         return bool(obj and obj.is_published and obj.top100_published)
+
+
+class ScoreEditLog(models.Model):
+    """Audit trail for manual AI-score edits made by an admin (Edit Score on the
+    submission page). Keeps the before/after parameter scores."""
+    submission = models.ForeignKey(IdeaSubmission, on_delete=models.CASCADE, related_name='score_edits')
+    edited_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    old_scores = models.JSONField(default=dict)
+    new_scores = models.JSONField(default=dict)
+    old_total = models.IntegerField(null=True, blank=True)
+    new_total = models.IntegerField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"SUB-{self.submission_id}: {self.old_total} -> {self.new_total}"

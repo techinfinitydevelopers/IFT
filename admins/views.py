@@ -281,6 +281,9 @@ def submission_detail(request, submission_id):
         'submission': submission,
         'ai_summary': ai_summary,
         'ai_evaluation': ai_evaluation,
+        'score_params': [(k, lbl, getattr(ai_evaluation, f'{k}_score', 0)) for k, lbl in SCORE_PARAMS] if ai_evaluation else [],
+        'score_edits': list(submission.score_edits.select_related('edited_by')[:5]),
+        'can_edit_score': request.user.is_superuser or getattr(getattr(request.user, 'profile', None), 'role', '') == 'superadmin',
         'uploaded_files': uploaded_files,
         'files_with_text_count': files_with_text_count,
         'evaluator_assignments': evaluator_assignments,
@@ -1032,6 +1035,54 @@ def rankings_view(request):
     }
 
     return render(request, 'admins/rankings_v3.html', context)
+
+
+SCORE_PARAMS = [
+    ('uniqueness', 'Uniqueness'), ('ease_of_implementation', 'Ease of Implementation'),
+    ('feasibility', 'Feasibility'), ('impactful', 'Impact'), ('sustainable', 'Sustainability'),
+    ('conceptual_clarity', 'Conceptual Clarity'), ('empathy', 'Empathy'), ('creativity', 'Creativity'),
+    ('communication', 'Communication'), ('flexible_thinking', 'Flexible Thinking'),
+]
+
+
+@login_required
+@user_passes_test(lambda u: u.is_superuser or getattr(getattr(u, 'profile', None), 'role', '') == 'superadmin')
+def edit_ai_score(request, submission_id):
+    """Super-admin manual edit of the 10 AI parameter scores (0-10). The total
+    is recomputed by AIEvaluation.save(); ranks are refreshed (Top 400 stays
+    frozen after release). Every edit is logged in ScoreEditLog."""
+    from admins.models import ScoreEditLog
+    from ai_assistant.evaluator import update_rankings
+    sub = get_object_or_404(IdeaSubmission, id=submission_id)
+    ev = AIEvaluation.objects.filter(submission=sub).first()
+    if request.method != 'POST' or ev is None:
+        return redirect('admins:submission_detail', submission_id=submission_id)
+    old = {k: getattr(ev, f'{k}_score') for k, _ in SCORE_PARAMS}
+    new = {}
+    for k, label in SCORE_PARAMS:
+        try:
+            v = int(request.POST.get(k, old[k]))
+        except (TypeError, ValueError):
+            messages.error(request, f'{label}: enter a whole number 0-10.')
+            return redirect('admins:submission_detail', submission_id=submission_id)
+        if not 0 <= v <= 10:
+            messages.error(request, f'{label}: must be between 0 and 10.')
+            return redirect('admins:submission_detail', submission_id=submission_id)
+        new[k] = v
+    if new == old:
+        messages.info(request, 'No score changed.')
+        return redirect('admins:submission_detail', submission_id=submission_id)
+    old_total = ev.final_score
+    for k, v in new.items():
+        setattr(ev, f'{k}_score', v)
+    ev.save()  # recomputes final_score (sum minus penalties)
+    ScoreEditLog.objects.create(submission=sub, edited_by=request.user, old_scores=old, new_scores=new,
+                                old_total=old_total, new_total=ev.final_score,
+                                note=(request.POST.get('note') or '').strip()[:300])
+    update_rankings()
+    ev.refresh_from_db()
+    messages.success(request, f'AI score updated: {old_total} \u2192 {ev.final_score}. Rank now {ev.rank or "-"}.')
+    return redirect('admins:submission_detail', submission_id=submission_id)
 
 
 @login_required
@@ -3482,29 +3533,37 @@ def bulk_assign_ideas(request):
 @login_required
 @user_passes_test(is_staff_or_superuser)
 def get_unassigned_ideas(request):
-    """Return unassigned top 400 ideas as JSON for assignment modal."""
+    """All Top 400 (+ resubmit-invited) ideas NOT yet assigned to this
+    evaluator, in rank order, for the assignment modal. Each idea also says how
+    many evaluators already have it, so ideas are not double-assigned by mistake.
+    (Was capped at 50 unordered ideas — admins could not find the rest.)"""
     from ai_assistant.models import AIEvaluation
     from admins.models import EvaluatorAssignment
+    from django.db.models import Count, Q as _Q
 
     evaluator_id = request.GET.get('evaluator_id', '')
 
-    top_400 = AIEvaluation.objects.filter(is_top_400=True).select_related('submission', 'submission__student__user')
-
-    # If evaluator specified, exclude their already-assigned ideas
+    evs = (AIEvaluation.objects.filter(_Q(is_top_400=True) | _Q(submission__resubmit_invited=True))
+           .select_related('submission', 'submission__student__user', 'submission__student__school')
+           .order_by('-is_top_400', 'rank', '-final_score'))
     if evaluator_id:
-        assigned_ids = EvaluatorAssignment.objects.filter(evaluator_id=evaluator_id).values_list('submission_id', flat=True)
-        top_400 = top_400.exclude(submission_id__in=assigned_ids)
+        mine = EvaluatorAssignment.objects.filter(evaluator_id=evaluator_id).values_list('submission_id', flat=True)
+        evs = evs.exclude(submission_id__in=mine)
 
+    counts = dict(EvaluatorAssignment.objects.values('submission_id')
+                  .annotate(n=Count('id')).values_list('submission_id', 'n'))
     ideas = []
-    for ev in top_400[:50]:  # limit to 50
+    for ev in evs:
         s = ev.submission
         ideas.append({
             'id': s.id,
-            'title': (s.title or s.q3_solution_simple or 'Untitled')[:60],
+            'title': (s.title or s.q3_solution_simple or 'Untitled')[:80],
             'student': s.student.user.get_full_name(),
             'school': s.student.school_display_name,
             'ai_score': ev.final_score,
             'rank': ev.rank,
+            'invited': bool(getattr(s, 'resubmit_invited', False)) and not ev.is_top_400,
+            'assigned_count': counts.get(s.id, 0),
         })
 
     return JsonResponse(ideas, safe=False)

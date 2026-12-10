@@ -1036,6 +1036,44 @@
                             AI Score Breakdown
                         </div>
 
+                        {% if can_edit_score %}
+                        <details class="es-wrap">
+                            <summary class="es-btn"><span class="material-symbols-outlined">edit</span> Edit Score</summary>
+                            <form method="post" action="{% url 'admins:edit_ai_score' submission.id %}" class="es-form" onsubmit="return confirm('Update this idea\'s AI score? The total and ranks will be recalculated.');">
+                                {% csrf_token %}
+                                <p class="es-hint">Change any parameter (0&ndash;10). The total is recalculated and ranks refresh automatically. Top 400 membership does not change.</p>
+                                <div class="es-grid">
+                                    {% for key, label, val in score_params %}
+                                    <label class="es-field"><span>{{ label }}</span><input type="number" name="{{ key }}" value="{{ val }}" min="0" max="10" step="1" required></label>
+                                    {% endfor %}
+                                </div>
+                                <input type="text" name="note" maxlength="300" placeholder="Reason / note (optional)" class="es-note">
+                                <button type="submit" class="es-save">Save Score</button>
+                            </form>
+                        </details>
+                        {% if score_edits %}
+                        <div class="es-log">
+                            <div class="es-log-title">Manual edits</div>
+                            {% for l in score_edits %}<div class="es-log-row">{{ l.created_at|date:"d M, g:i A" }} &middot; {{ l.edited_by.get_full_name|default:l.edited_by.username }} &middot; <b>{{ l.old_total }} &rarr; {{ l.new_total }}</b>{% if l.note %} &middot; {{ l.note }}{% endif %}</div>{% endfor %}
+                        </div>
+                        {% endif %}
+                        <style>
+                            .es-wrap{margin:0 0 14px}
+                            .es-btn{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:#5E2A97;background:#f3eefb;border:1px solid #e2d4f3;border-radius:8px;padding:6px 12px}
+                            .es-btn::-webkit-details-marker{display:none}
+                            .es-btn .material-symbols-outlined{font-size:16px}
+                            .es-form{margin-top:10px;background:#faf8fd;border:1px solid #ece6f5;border-radius:10px;padding:12px}
+                            .es-hint{font-size:.74rem;color:#64748b;margin:0 0 10px}
+                            .es-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+                            .es-field{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.8rem;font-weight:600;color:#334155;background:#fff;border:1px solid #eee;border-radius:8px;padding:6px 8px}
+                            .es-field input{width:58px;border:1px solid #d6cfe3;border-radius:6px;padding:4px 6px;font-weight:700;text-align:center}
+                            .es-note{width:100%;margin-top:10px;border:1px solid #d6cfe3;border-radius:8px;padding:7px 10px;font-size:.8rem}
+                            .es-save{margin-top:10px;background:#5E2A97;color:#fff;border:0;border-radius:8px;padding:8px 18px;font-weight:600;font-size:.82rem;cursor:pointer}
+                            .es-log{margin:0 0 14px;font-size:.74rem;color:#475569}
+                            .es-log-title{font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;margin-bottom:4px}
+                        </style>
+                        {% endif %}
+
                         <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">Idea Parameters</div>
 
                         <div class="param-row">
