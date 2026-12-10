@@ -8,7 +8,11 @@ SNAPSHOT_FIELDS = ['title', 'competition_track', 'final_category', 'ai_suggested
 EVAL_FIELDS = ['final_score', 'rank', 'is_top_400', 'uniqueness_score', 'ease_of_implementation_score',
                'feasibility_score', 'impactful_score', 'sustainable_score', 'conceptual_clarity_score',
                'empathy_score', 'creativity_score', 'communication_score', 'flexible_thinking_score',
-               'evaluated_at']
+               'evaluated_at', 'is_disqualified',
+               'uniqueness_justification', 'ease_of_implementation_justification', 'feasibility_justification',
+               'impactful_justification', 'sustainable_justification', 'conceptual_clarity_justification',
+               'empathy_justification', 'creativity_justification', 'communication_justification',
+               'flexible_thinking_justification']
 
 
 def _plain(v):

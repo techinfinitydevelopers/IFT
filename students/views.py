@@ -1468,18 +1468,34 @@ def my_idea(request):
             # ORIGINAL idea's score; say so on the card.
             score_is_original = bool(submission.resubmitted_at and ev.evaluated_at
                                      and ev.evaluated_at < submission.resubmitted_at)
+            # Until the Top 100 is released, students keep seeing the score that
+            # was announced with the Top 400 (pre-resubmit snapshot) — new
+            # re-evaluation / manual-edit scores stay hidden (client, 10 Dec).
+            _src = ev
+            if not ResultsRelease.top100_live():
+                from students.models import IdeaSnapshot
+                _snap = IdeaSnapshot.objects.filter(submission=submission, kind='pre_resubmit').first()
+                _sev = (_snap.ai_evaluation or {}) if _snap else {}
+                if _sev.get('final_score') is not None:
+                    class _Frozen:
+                        def __getattr__(self, name):
+                            return _sev.get(name, getattr(ev, name, None) if not name.endswith(('_score',)) else 0)
+                    _src = _Frozen()
+                    ai_score = _sev.get('final_score')
+                    score_is_original = bool(submission.resubmitted_at)
+
             # Parameter-wise breakdown (score /10 + AI feedback) — same data the
             # admin sees; shown to the student after results are released.
             def _p(label, key):
-                return {'label': label, 'score': getattr(ev, f'{key}_score', 0) or 0,
-                        'just': (getattr(ev, f'{key}_justification', '') or '').strip()}
+                return {'label': label, 'score': getattr(_src, f'{key}_score', 0) or 0,
+                        'just': (getattr(_src, f'{key}_justification', '') or '').strip()}
             eval_idea_params = [_p('Uniqueness', 'uniqueness'), _p('Ease of Implementation', 'ease_of_implementation'),
                                 _p('Feasibility', 'feasibility'), _p('Impact', 'impactful'),
                                 _p('Sustainability', 'sustainable')]
             eval_team_params = [_p('Conceptual Clarity', 'conceptual_clarity'), _p('Empathy', 'empathy'),
                                 _p('Creativity', 'creativity'), _p('Communication', 'communication'),
                                 _p('Flexible Thinking', 'flexible_thinking')]
-            eval_disqualified = ev.is_disqualified
+            eval_disqualified = bool(getattr(_src, 'is_disqualified', False))
             ai_rank = ev.rank
         except:
             pass
