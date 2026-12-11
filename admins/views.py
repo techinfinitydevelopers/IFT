@@ -930,7 +930,7 @@ def rankings_view(request):
 
     # Get Top 400 evaluations (higher score = better)
     top_400_evaluations = AIEvaluation.objects.select_related(
-        'submission', 'submission__student__user'
+        'submission', 'submission__student__user', 'submission__student__school'
     ).filter(is_top_400=True).order_by('rank')
 
     # Get remaining evaluations (not in top 400)
@@ -973,7 +973,9 @@ def rankings_view(request):
             'id': e.submission.id
         }
 
-    top_400_data = [{'rank': e.rank, **row(e)} for e in top_400_list]
+    top_400_data = [{'rank': e.rank,
+                     'zone': _state_to_zone(_submission_state(e.submission), _submission_city(e.submission)),
+                     **row(e)} for e in top_400_list]
     normal_data = [row(e) for e in normal_list]
 
     from admins.models import ResultsRelease
@@ -3530,6 +3532,47 @@ def bulk_assign_ideas(request):
         'success': True,
         'message': f'{created} ideas distributed among {len(active_evaluators)} evaluators.',
     })
+
+
+@login_required
+@user_passes_test(is_staff_or_superuser)
+def export_evaluator_assignments(request):
+    """Excel of every idea assigned to evaluators: evaluator, student/team,
+    zone, school, AI score, evaluator score (+ status). ?evaluator=<id> limits
+    it to one evaluator."""
+    from admins.reports import xlsx_response
+    from students.models import TeamMembership
+    qs = (EvaluatorAssignment.objects
+          .select_related('evaluator', 'submission__student__user', 'submission__student__school',
+                          'submission__ai_evaluation')
+          .order_by('evaluator__first_name', 'evaluator__last_name', 'submission__ai_evaluation__rank'))
+    if (request.GET.get('evaluator') or '').isdigit():
+        qs = qs.filter(evaluator_id=request.GET['evaluator'])
+    rows_q = list(qs)
+    lead = {m.student_id: m.team.name for m in TeamMembership.objects.filter(
+        role='leader', student_id__in=[a.submission.student_id for a in rows_q]).select_related('team')}
+    headers = ['Evaluator Name', 'Student / Team Name', 'Zone', 'School Name', 'Idea ID', 'Idea Title',
+               'AI Score', 'Evaluator Score', 'Status', 'Evaluated On']
+    rows = []
+    for a in rows_q:
+        sub = a.submission
+        st = sub.student
+        name = st.user.get_full_name() or st.user.username
+        team = lead.get(st.id)
+        ev = getattr(sub, 'ai_evaluation', None)
+        rows.append([
+            a.evaluator.get_full_name() or a.evaluator.username,
+            f'{team} ({name})' if team else name,
+            _state_to_zone(_submission_state(sub), _submission_city(sub)),
+            st.school_display_name or '',
+            f'SUB-{sub.id}',
+            sub.title or '',
+            ev.final_score if ev else '',
+            a.score if a.score is not None else '',
+            'Evaluated' if a.status == 'evaluated' else 'Pending',
+            a.evaluated_on.strftime('%d-%m-%Y %H:%M') if a.evaluated_on else '',
+        ])
+    return xlsx_response('evaluator_assignments', headers, rows, 'Evaluator Scores')
 
 
 @login_required

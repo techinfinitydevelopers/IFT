@@ -83,6 +83,7 @@ urlpatterns = [
     path('evaluator-management/assign/', views.assign_ideas, name='assign_ideas'),
     path('evaluator-management/bulk-assign/', views.bulk_assign_ideas, name='bulk_assign_ideas'),
     path('evaluator-management/unassigned-ideas/', views.get_unassigned_ideas, name='get_unassigned_ideas'),
+    path('evaluator-management/export/', views.export_evaluator_assignments, name='export_evaluator_assignments'),
     path('evaluator-management/detail/<int:evaluator_id>/', views.evaluator_detail_api, name='evaluator_detail_api'),
 
     # Content Management

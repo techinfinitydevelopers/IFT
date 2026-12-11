@@ -504,6 +504,7 @@
                         </nav>
                     </div>
                     <div class="col-12 col-md-6 d-flex justify-content-md-end align-items-center gap-3 mt-3 mt-md-0">
+                        <a href="{% url 'admins:export_evaluator_assignments' %}" class="btn-primary-custom" style="text-decoration:none;"><span class="material-symbols-outlined" style="font-size:18px;">download</span> Export</a>
                         <button class="btn-primary-custom" id="autoDistributeBtn" style="display:none;" disabled>{# hidden: client assigns manually (11 Dec) #}
                             <span class="material-symbols-outlined" style="font-size: 18px;">auto_fix_high</span>
                             Auto Distribute

@@ -959,6 +959,7 @@
                                 <th style="width:150px;">Evaluator</th>
                                 <th>Idea Title</th>
                                 <th>Team</th>
+                                <th style="width:110px;">Zone</th>
                                 <th style="text-align:center;width:60px;"></th>
                             </tr>
                         </thead>
@@ -1002,6 +1003,7 @@
                                     <p class="student-name">{{ e.name }}</p>
                                     {% if e.school_name %}<p class="student-school">{{ e.school_name }}</p>{% endif %}
                                 </td>
+                                <td><span class="pv-chip pv-{{ e.zone|lower }}">{{ e.zone }}</span></td>
                                 <td style="text-align:center;">
                                     <a href="{% url 'admins:submission_detail' e.id %}" class="btn-view" title="View Details">
                                         <span class="material-symbols-outlined">visibility</span>
