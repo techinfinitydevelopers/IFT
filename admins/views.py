@@ -3488,7 +3488,9 @@ def assign_ideas(request):
 @login_required
 @user_passes_test(is_staff_or_superuser)
 def bulk_assign_ideas(request):
-    """Auto-distribute unassigned top 400 ideas among active evaluators."""
+    """Auto-distribute unassigned top 400 ideas among active evaluators.
+    DISABLED (11 Dec): it was clicked by mistake; ideas are assigned manually."""
+    return JsonResponse({'success': False, 'message': 'Auto Distribute is turned off. Please assign ideas manually.'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=405)
 
