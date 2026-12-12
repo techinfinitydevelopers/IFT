@@ -444,6 +444,15 @@ import threading
 
 
 
+def _hide_failed_summary(ai_summary):
+    """A failed AI run stores 'AI processing failed: ...' as the summary text —
+    never show that (or any AI wording) to students/schools."""
+    txt = (getattr(ai_summary, 'summary', '') or '').strip()
+    if not txt or txt.lower().startswith('ai processing failed'):
+        return None
+    return ai_summary
+
+
 def _is_selected(sub):
     """Idea is in the Top 400 (or invited to the resubmit round)."""
     if sub is None:
@@ -796,7 +805,7 @@ def submission_confirmation(request, submission_id):
     submission = get_object_or_404(IdeaSubmission, id=submission_id, student__user=request.user)
     ai_summary = None
     try:
-        ai_summary = submission.ai_summary
+        ai_summary = _hide_failed_summary(submission.ai_summary)
     except:
         pass
     return render(request, 'students/submission_confirmation.html', {'submission': submission, 'ai_summary': ai_summary})
@@ -838,7 +847,7 @@ def submission_detail(request, submission_id):
     
     ai_summary = None
     try:
-        ai_summary = submission.ai_summary
+        ai_summary = _hide_failed_summary(submission.ai_summary)
     except:
         pass
     
@@ -1226,6 +1235,7 @@ def school_dashboard(request):
         'submission_deadline': submission_deadline,
         'training_sessions': training_sessions,
         'top400_ideas': _school_top400_ideas(school) if results_published else [],
+        'top100_ideas_count': sum(1 for i in (_school_top400_ideas(school) if results_published else []) if i['top100']),
     }
     return render(request, 'students/school_dashboard.html', context)
 
@@ -1235,8 +1245,10 @@ def _school_top400_ideas(school):
     [{'title', 'team', 'members': [names]}], 3 queries total."""
     from students.models import TeamMembership
     from ai_assistant.models import AIEvaluation
+    from admins.models import ResultsRelease
+    _t100_live = ResultsRelease.top100_live()
     evs = list(AIEvaluation.objects.filter(is_top_400=True, submission__student__school=school)
-               .select_related('submission__student__user').order_by('rank'))
+               .select_related('submission__student__user').order_by('-is_top_100', 'id'))
     if not evs:
         return []
     sids = [e.submission.student_id for e in evs]
@@ -1254,6 +1266,7 @@ def _school_top400_ideas(school):
         u = sub.student.user
         team = lead.get(sub.student_id)
         out.append({
+            'top100': bool(e.is_top_100 and _t100_live),
             'title': sub.title or 'Untitled idea',
             'team': team.name if team else '',
             'members': (members.get(team.id) if team else None) or [u.get_full_name() or u.username],
@@ -2138,6 +2151,8 @@ def idea_corner(request):
             ai_summary_text = idea.ai_summary.summary or ''
         except:
             pass
+        if ai_summary_text.strip().lower().startswith('ai processing failed'):
+            ai_summary_text = ''
 
         idea_list.append({
             'id': idea.id,
@@ -2649,7 +2664,7 @@ def school_submissions_export(request):
     ]
 
     writer = csv.writer(response)
-    writer.writerow(['ID', 'Idea', 'Team', 'Student', 'Grade', 'Track', 'Status', 'AI Score', 'Date']
+    writer.writerow(['ID', 'Idea', 'Team', 'Student', 'Grade', 'Track', 'Status', 'Score', 'Date']
                     + [label for _, label in q_fields])
 
     from admins.models import ResultsRelease
@@ -2982,15 +2997,14 @@ def school_results(request):
             'grade': s.student.grade,
             'score': ev.final_score,
             'is_top_400': ev.is_top_400,
-            'global_rank': ev.rank,
+            'is_top_100': bool(ev.is_top_100 and ResultsRelease.top100_live()),
             'id': s.id,
         })
 
-    # Top 3 for podium
-    top_3 = results_list[:3] if len(results_list) >= 3 else results_list
-
-    # Remaining for leaderboard (4+)
-    remaining = results_list[3:] if len(results_list) > 3 else []
+    # No ranks / podium for schools any more (client, 12 Dec) — every
+    # evaluated idea is listed with its TOP 400 / TOP 100 status only.
+    top_3 = []
+    remaining = results_list
 
     # Pagination on remaining
     from django.core.paginator import Paginator
@@ -3512,7 +3526,7 @@ def school_submission_detail(request, submission_id):
 
     ai_summary = None
     try:
-        ai_summary = submission.ai_summary
+        ai_summary = _hide_failed_summary(submission.ai_summary)
     except Exception:
         pass
 

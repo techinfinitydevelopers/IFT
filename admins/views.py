@@ -986,9 +986,11 @@ def rankings_view(request):
     # ---- Top 100 PREVIEW: exactly who the Release would pick right now
     # (best 100 of the frozen Top 400 by current AI score, same tie-breakers).
     import collections
-    _prev = list(AIEvaluation.objects.filter(is_top_400=True, is_disqualified=False)
+    _curated = AIEvaluation.objects.filter(is_top_100=True)
+    _prev = list((_curated if _curated.exists() else
+                  AIEvaluation.objects.filter(is_top_400=True, is_disqualified=False))
                  .select_related('submission__student__user', 'submission__student__school')
-                 .order_by(*TOP100_ORDER)[:100])
+                 .order_by(*TOP100_ORDER)[:100 if not _curated.exists() else None])
     top100_preview = []
     for i, e in enumerate(_prev, 1):
         sub = e.submission
@@ -1017,6 +1019,7 @@ def rankings_view(request):
         })
 
     context = {
+        'top100_curated': _curated.exists(),
         'top100_preview': top100_preview,
         'top100_zones': top100_zones,
         'resubmitted_rows': resubmitted_rows,
@@ -1198,23 +1201,22 @@ def release_top100(request):
             blockers.append('Release the Top 400 first.')
         if resubmit_window_open():
             blockers.append('The Top 400 resubmit window is still open — wait until it closes.')
-        pending = pending_resubmit_reevaluations().count()
-        if pending:
-            blockers.append(f'{pending} resubmitted idea(s) are not re-evaluated yet — click "Re-evaluate Resubmitted" first.')
+        # The Top 100 is the client's FINAL list (set with `manage.py set_top100_list`),
+        # not the AI's best 100 — release exactly the ideas already marked is_top_100.
+        top100_n = AIEvaluation.objects.filter(is_top_100=True).count()
+        if not top100_n:
+            blockers.append('The final Top 100 list has not been set yet.')
         if blockers:
             messages.error(request, '🔒 Top 100 NOT released. ' + ' '.join(blockers) + ' Nothing was changed and no emails were sent.')
             return redirect('admins:rankings')
 
-        winners = top100_candidates()
         with transaction.atomic():
-            AIEvaluation.objects.filter(is_top_100=True).update(is_top_100=False)
-            AIEvaluation.objects.filter(id__in=[e.id for e in winners]).update(is_top_100=True)
             rel.top100_published = True
             rel.top100_published_at = timezone.now()
             rel.top100_published_by = request.user
             rel.save(update_fields=['top100_published', 'top100_published_at', 'top100_published_by'])
-        _send_top100_milestone_emails()
-        messages.success(request, f'Top 100 released — {len(winners)} ideas marked Top 100, visible to students, and the Top 100 / School Winner emails have been sent.')
+        # Emails are sent separately (content to be provided) — NOT on release.
+        messages.success(request, f'Top 100 released — {top100_n} ideas are now shown as TOP 100 to students and schools (no ranks). No emails were sent.')
     elif action == 'unpublish':
         rel.top100_published = False
         rel.save(update_fields=['top100_published'])

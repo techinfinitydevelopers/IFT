@@ -569,7 +569,7 @@
                 <div class="empty-state">
                     <span class="material-symbols-outlined">leaderboard</span>
                     <h3>No Results Yet</h3>
-                    <p>Evaluation results will appear here once submissions are evaluated by the AI engine.</p>
+                    <p>Evaluation results will appear here once submissions are evaluated.</p>
                 </div>
 
                 {% else %}
@@ -778,7 +778,7 @@
                     <div class="leaderboard-header">
                         <div class="leaderboard-title">
                             <span class="material-symbols-outlined">leaderboard</span>
-                            Full Rankings
+                            Your Students' Results
                         </div>
                         <div class="filter-tabs">
                             <button class="filter-tab active" data-filter="all">All</button>
@@ -792,7 +792,6 @@
                             <div class="col-lg-4 col-md-6">
                                 <div class="leader-card" data-type="{% if result.is_top_400 %}shortlisted{% endif %}">
                                     <div class="leader-header">
-                                        <div class="leader-rank">{{ result.rank|stringformat:"02d" }}</div>
                                         <div class="leader-avatar" style="background: {% cycle '#3b82f6' '#f59e0b' '#22c55e' '#ef4444' '#8b5cf6' '#14b8a6' '#ec4899' '#6366f1' '#78716c' %};">{{ result.student_initial }}</div>
                                         <div class="leader-info">
                                             <p class="leader-name">{{ result.student_name }}</p>
@@ -807,8 +806,10 @@
                                         <span class="material-symbols-outlined">star</span>
                                         {{ result.score }}/100
                                     </div>
-                                    {% if result.is_top_400 %}
-                                    <span class="status-badge shortlisted" style="position: absolute; bottom: 12px; right: 12px;">Shortlisted</span>
+                                    {% if result.is_top_100 %}
+                                    <span class="status-badge shortlisted" style="position: absolute; bottom: 12px; right: 12px; background:#16a34a; color:#fff;">TOP 100</span>
+                                    {% elif result.is_top_400 %}
+                                    <span class="status-badge shortlisted" style="position: absolute; bottom: 12px; right: 12px;">TOP 400</span>
                                     {% endif %}
                                 </div>
                             </div>
@@ -911,22 +912,21 @@
 
     // Export CSV
     function exportCSV() {
-        const rows = [['Rank', 'Name', 'Grade', 'Idea', 'Score', 'Shortlisted']];
+        const rows = [['Name', 'Grade', 'Idea', 'Score', 'Result']];
 
         // Podium (top 3)
         {% for r in top_3 %}
-        rows.push(['{{ r.rank }}', '{{ r.student_name|escapejs }}', '{{ r.grade }}', '{{ r.title|escapejs }}', '{{ r.score }}', '{% if r.is_top_400 %}Yes{% else %}No{% endif %}']);
+        rows.push(['{{ r.student_name|escapejs }}', '{{ r.grade }}', '{{ r.title|escapejs }}', '{{ r.score }}', '{% if r.is_top_100 %}TOP 100{% elif r.is_top_400 %}TOP 400{% else %}-{% endif %}']);
         {% endfor %}
 
         // Leaderboard cards
         document.querySelectorAll('.leader-card').forEach(card => {
-            const rank = card.querySelector('.leader-rank')?.textContent.trim() || '';
             const name = card.querySelector('.leader-name')?.textContent.trim() || '';
             const team = card.querySelector('.leader-team')?.textContent.trim() || '';
             const idea = card.querySelector('.leader-idea-text')?.textContent.trim() || '';
             const score = card.querySelector('.leader-score-badge')?.textContent.trim().replace('star', '').trim() || '';
-            const shortlisted = card.querySelector('.status-badge.shortlisted') ? 'Yes' : 'No';
-            rows.push([rank, name, team, idea, score, shortlisted]);
+            const shortlisted = card.querySelector('.status-badge.shortlisted')?.textContent.trim() || '-';
+            rows.push([name, team, idea, score, shortlisted]);
         });
 
         const csv = rows.map(r => r.map(c => '"' + c.replace(/"/g, '""') + '"').join(',')).join('\n');

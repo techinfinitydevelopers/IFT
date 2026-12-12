@@ -1029,8 +1029,13 @@
                         <div class="pv-info">
                             <span class="material-symbols-outlined pv-ico">info</span>
                             <div>
+                                {% if top100_curated %}
+                                <p class="pv-title">Final Top 100 list ({{ top100_preview|length }} ideas) — set from the client's sheet</p>
+                                <p class="pv-sub">These ideas are released by the Release Top 100 button. Students and schools see "TOP 100" only, never a rank. No emails are sent on release.</p>
+                                {% else %}
                                 <p class="pv-title">Preview only — nothing is released or emailed from here</p>
                                 <p class="pv-sub">Best 100 of the Top 400 by current AI score. Resubmitted ideas use their new score once re-evaluated.</p>
+                                {% endif %}
                             </div>
                         </div>
                         <a href="{% url 'admins:export_top_400' %}?preview=top100" class="btn-action btn-success-action pv-export"><span class="material-symbols-outlined">download</span> Export Preview</a>

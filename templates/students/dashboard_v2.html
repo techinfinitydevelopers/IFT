@@ -377,6 +377,17 @@
                 </div>
                 {% endif %}
 
+                {% if top100_badge %}
+                <!-- TOP 100 (after the Top 100 release) — no rank shown -->
+                <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#16a34a,#0f766e);border-radius:12px;padding:16px 22px;margin-bottom:14px;color:#fff;">
+                    <span class="material-symbols-outlined" style="font-size:34px;color:#FFE27A;font-variation-settings:'FILL' 1;">emoji_events</span>
+                    <div>
+                        <p style="margin:0;font-size:1rem;font-weight:700;">Congratulations! Your idea is in India's TOP 100.</p>
+                        <p style="margin:2px 0 0;font-size:0.82rem;color:rgba(255,255,255,0.9);">You have qualified for the next stage of India's Future Tycoons. Further details will be shared with you soon.</p>
+                    </div>
+                </div>
+                {% endif %}
+
                 {% if mentorship_eligible %}
                 <!-- Thin bar: Bootcamp slides (Top 400 + invited) -->
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:#FFF8E1;border:1px solid #F5D77A;border-radius:10px;padding:8px 14px;margin-bottom:12px;">

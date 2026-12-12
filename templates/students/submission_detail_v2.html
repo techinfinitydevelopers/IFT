@@ -93,7 +93,7 @@
             {% if ai_summary %}
             <div class="card"
                 style="margin-top:1.5rem;padding:1.5rem;border:1px solid var(--primary);background:rgba(59,130,246,0.02);">
-                <h2 style="margin-bottom:1rem;color:var(--primary);">AI Analysis</h2>
+                <h2 style="margin-bottom:1rem;color:var(--primary);">Idea Summary</h2>
                 <p style="line-height:1.6;font-size:1rem;">{{ai_summary.summary}}</p>
                 {% if ai_summary.suggested_tags %}
                 <div style="margin-top:1rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
@@ -105,7 +105,7 @@
             {% else %}
             <div class="card"
                 style="margin-top:1.5rem;padding:1.5rem;text-align:center;border:1px dashed var(--border);">
-                <p style="margin:0;color:var(--text-muted);">AI is currently analyzing your submission. Please refresh
+                <p style="margin:0;color:var(--text-muted);">Your idea summary is being prepared. Please check back
                     in a few moments.</p>
             </div>
             {% endif %}

@@ -966,7 +966,11 @@
                     <div class="top400-trophy">🏆</div>
                     <div class="top400-hero-text">
                         <div class="top400-kicker">IFT Season 6 · Results Announced</div>
+                        {% if top100_ideas_count %}
+                        <h2>Congratulations! {{ top100_ideas_count }} idea{{ top100_ideas_count|pluralize }} from your school made it to the <span>TOP 100</span></h2>
+                        {% else %}
                         <h2>Congratulations! {{ top400_ideas|length }} idea{{ top400_ideas|length|pluralize }} from your school made it to the <span>TOP 400</span></h2>
+                        {% endif %}
                         <p>Out of thousands of ideas across India. Selected students now move to expert mentorship (5th &amp; 6th Dec) and can refine &amp; resubmit their idea by 10th December, 11:59 PM.</p>
                     </div>
                     <a href="{% url 'students:school_results' %}" class="top400-btn">View Results <span class="material-symbols-outlined">arrow_forward</span></a>
@@ -974,7 +978,7 @@
                 <div class="top400-list">
                     {% for i in top400_ideas %}
                     <div class="top400-item">
-                        <span class="top400-badge">TOP 400</span>
+                        {% if i.top100 %}<span class="top400-badge" style="background:#22c55e;color:#fff;">TOP 100</span>{% else %}<span class="top400-badge">TOP 400</span>{% endif %}
                         <div class="top400-item-title">{{ i.title }}</div>
                         <div class="top400-item-meta">
                             <span class="material-symbols-outlined">{% if i.members|length > 1 %}groups{% else %}person{% endif %}</span>
@@ -1082,7 +1086,7 @@
                             </div>
                         </div>
                         <div class="kpi-value">{{ avg_score }}<span class="kpi-value-unit">/100</span></div>
-                        <p class="kpi-sub">AI evaluation avg</p>
+                        <p class="kpi-sub">Evaluation avg</p>
                     </div>
                 </div>
             </div>

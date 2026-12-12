@@ -36,7 +36,7 @@
                     <div style="padding: 1rem; border-radius: 8px;">{{ submission.implementation_plan|linebreaks }}</div>
                 </div>
             </div>
-            {% if ai_summary %}<div class="ai-block mb-4"><h3>AI Analysis</h3><p>{{ ai_summary.summary }}</p></div>{% endif %}
+            {% if ai_summary %}<div class="ai-block mb-4"><h3>Idea Summary</h3><p>{{ ai_summary.summary }}</p></div>{% endif %}
         </div>
         <div style="display: flex; flex-direction: column; gap: 1.5rem;">
             <div class="card">
@@ -45,7 +45,7 @@
                     <div style="font-size: 0.85rem;">Final Category</div>
                     {% if submission.final_category %}<div>{{ submission.get_final_category_display }}</div>{% else %}<div>Not assigned</div>{% endif %}
                 </div>
-                {% if submission.ai_suggested_category %}<div><div style="font-size: 0.85rem;">AI Suggestion</div><span class="badge badge-info">{{ submission.get_ai_suggested_category_display }}</span></div>{% endif %}
+                {% if submission.ai_suggested_category %}<div><div style="font-size: 0.85rem;">Suggested Category</div><span class="badge badge-info">{{ submission.get_ai_suggested_category_display }}</span></div>{% endif %}
             </div>
             {% if submission.uploaded_files.all %}
             <div class="card">
