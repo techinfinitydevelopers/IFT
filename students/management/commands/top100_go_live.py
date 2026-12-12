@@ -54,6 +54,9 @@ class Command(BaseCommand):
         if dry_run:
             self.stdout.write('Dry run — would release and send emails.')
             call_command('send_top100_result_emails', dry_run=True)
+            from admins.views import _certificate_recipients
+            self.stdout.write(f"certificates: top100={len(_certificate_recipients('top100'))} (only after release) "
+                              f"school_champion={len(_certificate_recipients('school_champion'))}")
             return
 
         if not rel.top100_published:
@@ -62,4 +65,25 @@ class Command(BaseCommand):
             rel.save(update_fields=['top100_published', 'top100_published_at'])
             self.stdout.write(self.style.SUCCESS(f'TOP 100 RELEASED at {timezone.localtime():%H:%M:%S} IST ({n} ideas).'))
         call_command('send_top100_result_emails')
+        self._certificates()
         self.stdout.write(self.style.SUCCESS('Top 100 go-live complete.'))
+
+    def _certificates(self):
+        """Top 100 certificate to every Top 100 student (incl. teammates) and the
+        Top 100 Schools certificate to their schools. Skips already-sent."""
+        from admins.views import _certificate_recipients, _sent_entity_keys, _send_certificate
+        for cert in ('top100', 'school_champion'):
+            rec = _certificate_recipients(cert)
+            done = _sent_entity_keys(cert)
+            todo = [r for r in rec if (r['kind'], r['entity_id']) not in done]
+            ok = fail = 0
+            for r in todo:
+                try:
+                    res = _send_certificate(cert, r['name'], r['email'], student=r['student'],
+                                            school=r['school'], sent_by=None, is_test=False)
+                    good = res[0] if isinstance(res, tuple) else bool(res)
+                except Exception as e:
+                    good = False
+                    self.stdout.write(f'  cert {cert} error {r["email"]}: {e!r}'[:200])
+                ok += good; fail += (not good)
+            self.stdout.write(self.style.SUCCESS(f'[cert {cert}] sent={ok} failed={fail} skipped={len(rec) - len(todo)}'))

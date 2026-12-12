@@ -5109,8 +5109,15 @@ def _certificate_recipients(cert_type):
         for s in Student.objects.filter(id__in=student_ids).select_related('user'):
             add_student(s)
     elif cert_type == 'top100':
-        for e in top100_evals().select_related('submission__student__user'):
-            add_student(e.submission.student)
+        # Whole team made the Top 100 -> owner AND active teammates.
+        from students.models import TeamMembership
+        owner_ids = set(top100_evals().values_list('submission__student_id', flat=True))
+        ids = set(owner_ids)
+        team_ids = TeamMembership.objects.filter(role='leader', student_id__in=owner_ids).values_list('team_id', flat=True)
+        ids.update(TeamMembership.objects.filter(team_id__in=team_ids, status='active', student__isnull=False)
+                   .values_list('student_id', flat=True))
+        for s in Student.objects.filter(id__in=ids).select_related('user'):
+            add_student(s)
     elif cert_type == 'top400':
         # Whole team made the Top 400 -> owner AND active teammates.
         from students.models import TeamMembership
