@@ -1190,13 +1190,13 @@
             </div>
             {% endif %}
 
-            <!-- School Participation Badges -->
+            <!-- School Participation Badges (awarded schools only) -->
+            {% if badge_tiers %}
             <div class="row g-4 mb-4">
                 <div class="col-12">
                     <div class="section-card" style="height:auto;">
                         <div class="section-header">
                             <h3 class="section-title">School &amp; Teacher Benefits</h3>
-                            <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">{{ badge_metric }} paid students</span>
                         </div>
                         <div class="row g-3 badge-grid">
                             {% for tier in badge_tiers %}
@@ -1221,22 +1221,10 @@
                                     </div>
 
                                     <p class="badge-name">{{ tier.name }}</p>
-                                    <p class="badge-req">{{ tier.threshold }}+ paid students</p>
+                                    <p class="badge-req">Awarded to {{ school.name }}</p>
 
-                                    <div class="badge-progress-row">
-                                        <div class="badge-progress-track">
-                                            <div class="badge-progress-fill {% if tier.achieved %}is-gold{% endif %}" style="width:{{ tier.percent }}%;"></div>
-                                        </div>
-                                        <span class="badge-progress-pct">{{ tier.percent }}%</span>
-                                    </div>
 
-                                    <p class="badge-footnote">
-                                        {% if tier.achieved %}
-                                        <span style="color:#b8860b; font-weight:700;">Achieved</span> &middot; {{ badge_metric }}/{{ tier.threshold }} paid students
-                                        {% else %}
-                                        {{ badge_metric }}/{{ tier.threshold }} &middot; <strong style="color:var(--text-dark);">{{ tier.remaining }} more</strong> to unlock
-                                        {% endif %}
-                                    </p>
+                                    <p class="badge-footnote"><span style="color:#b8860b; font-weight:700;">Congratulations!</span> India's Future Tycoons Season 6</p>
                                 </div>
                             </div>
                             {% endfor %}
@@ -1244,6 +1232,7 @@
                     </div>
                 </div>
             </div>
+            {% endif %}
 
             <!-- Upcoming Training Calendar + Announcements/Recent Activity -->
             <div class="row g-4 mb-4">

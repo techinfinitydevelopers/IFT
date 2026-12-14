@@ -456,6 +456,17 @@ def _hide_failed_summary(ai_summary):
     return ai_summary
 
 
+# school_id -> awarded participation badge (client list, 14 Dec 2026).
+# Every other school sees no badge section at all.
+AWARDED_SCHOOL_BADGES = {
+    1012: 'silver',   # Samsidh International School, HSR
+    370: 'silver',    # Samsidh School, Narsapuram
+    1045: 'gold',     # Samsidh School Vinukonda
+    77: 'silver',     # TRINITY THE SCHOOL OF LEARNING
+    314: 'silver',    # KLE English Medium School, Hubballi
+}
+
+
 def _is_selected(sub):
     """Idea is in the Top 400 (or invited to the resubmit round)."""
     if sub is None:
@@ -1203,10 +1214,11 @@ def school_dashboard(request):
         {'key': 'gold', 'name': 'Gold IFT Participation Badge', 'threshold': 30, 'image': 'images/badge_gold.png'},
         {'key': 'excellence', 'name': 'IFT School Excellence Trophy', 'threshold': 40, 'image': 'images/badge_excellence.png'},
     ]
-    for tier in badge_tiers:
-        tier['achieved'] = badge_metric >= tier['threshold']
-        tier['percent'] = min(100, round(badge_metric * 100 / tier['threshold'])) if tier['threshold'] else 0
-        tier['remaining'] = max(0, tier['threshold'] - badge_metric)
+    # Badges are now AWARDED by the client (14 Dec), not auto-unlocked by paid
+    # count: only these schools get a badge, and only the one awarded.
+    awarded = AWARDED_SCHOOL_BADGES.get(school.id)
+    badge_tiers = [dict(t, achieved=True, percent=100, remaining=0)
+                   for t in badge_tiers if t['key'] == awarded]
 
     context = {
         'school': school,
