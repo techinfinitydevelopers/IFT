@@ -334,6 +334,8 @@ def dashboard(request):
     mentorship_eligible = top400_badge or resubmit_invited
     show_not400_popup = bool(results_published and latest_submission
                              and latest_submission.status != 'draft' and not mentorship_eligible)
+    # After the Top 100 release: Top 400 (+ invited) students NOT in the Top 100
+    show_not100_popup = bool(mentorship_eligible and not top100_badge and ResultsRelease.top100_live())
 
     # Phases/timeline — status computed live from today's date.
     try:
@@ -411,6 +413,7 @@ def dashboard(request):
         'top12_badge': top12_badge,
         'mentorship_eligible': mentorship_eligible,
         'resubmit_invited': resubmit_invited,
+        'show_not100_popup': show_not100_popup,
         'show_not400_popup': show_not400_popup,
         'results_published': results_published,
         'phases': phases,

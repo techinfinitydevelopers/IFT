@@ -1312,5 +1312,60 @@
 })();
 </script>
 {% endif %}
+{% if show_not100_popup %}
+<!-- Not-Top-100 popup (Top 400 / invited students after the Top 100 release) -->
+<style>
+  .n1-ov{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(20,8,36,.75);font-family:'Poppins',sans-serif}
+  .n1-ov.n1-show{display:flex}
+  .n1-card{position:relative;width:100%;max-width:640px;max-height:calc(100vh - 32px);overflow-y:auto;background:linear-gradient(160deg,#3b1d78,#5b2a92);border-radius:24px;padding:22px 24px 24px;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:n1Pop .3s ease}
+  @keyframes n1Pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+  .n1-x{position:absolute;top:10px;right:12px;width:34px;height:34px;border-radius:50%;border:0;background:#fff;color:#2A1245;font-size:22px;line-height:34px;cursor:pointer}
+  .n1-top{text-align:center;color:#fff}
+  .n1-top img{height:52px}
+  .n1-kick{font-size:.72rem;letter-spacing:.12em;font-weight:700;color:#FFC72C;margin:6px 0 2px}
+  .n1-head{display:inline-block;background:#7c3aed;color:#fff;font-weight:800;font-size:1.35rem;padding:7px 22px;border-radius:12px;transform:rotate(-1.5deg);margin:6px 0 14px}
+  .n1-in{background:#f6f2fd;border-radius:16px;padding:18px 20px}
+  .n1-hi{display:inline-block;background:#FFE7A0;border-radius:8px;padding:2px 12px;font-weight:800;font-size:1.1rem;color:#1e1b2e;margin-bottom:8px}
+  .n1-in p{margin:0 0 9px;color:#2a2340;font-size:.95rem;line-height:1.55}
+  .n1-wait{text-align:center;margin:12px 0;font-weight:800;color:#2A1245}
+  .n1-cert{border:2px dashed #e6c45c;background:#fff6d6;border-radius:14px;padding:14px;text-align:center}
+  .n1-cert b{display:inline-block;background:#FFC72C;color:#2A1245;font-weight:800;padding:5px 14px;border-radius:10px;font-size:.95rem}
+  .n1-cert p{margin:8px 0 0 !important;font-size:.85rem !important}
+  .n1-foot{text-align:center;color:#fff;font-style:italic;font-weight:600;margin-top:14px;font-size:.92rem}
+  .n1-play{display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;margin:14px auto 0;background:#FFC72C;color:#2A1245;font-weight:800;font-size:1.05rem;padding:13px 40px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(255,199,44,.45)}
+  .n1-play:hover{background:#ffd75e;color:#2A1245}
+</style>
+<div class="n1-ov" id="not100Popup" role="dialog" aria-modal="true" aria-label="Your journey doesn't end here">
+  <div class="n1-card">
+    <button type="button" class="n1-x" id="not100Close" aria-label="Close">&times;</button>
+    <div class="n1-top">
+      <img src="{% static 'images/New-Final-ift-logo.png' %}" alt="IFT">
+      <div class="n1-kick">INDIA'S FUTURE TYCOONS &middot; SEASON 6</div>
+      <div class="n1-head">Your Journey Doesn't End Here!</div>
+    </div>
+    <div class="n1-in">
+      <span class="n1-hi">Hi &#128075;</span>
+      <p>Congratulations on reaching the <b>TOP 400</b> of IFT Season 6! &#127881;</p>
+      <p>Your idea did not make it to the <b>TOP 100</b> this time, but we are proud of your hard work and creativity. Keep learning, keep building and keep dreaming big!</p>
+      <div class="n1-wait">&#10024; Something exciting is waiting for you!</div>
+      <div class="n1-cert"><b>YOUR GLOBAL CODE AI CERTIFICATE IS WAITING!</b><p>Play a fun learning game and earn your certificate.</p></div>
+    </div>
+    <div class="n1-foot">Keep dreaming. Keep creating. Keep innovating! &#128640;</div>
+    <a href="{% url 'students:code_ai' %}" class="n1-play">&#127918; Play Now</a>
+  </div>
+</div>
+<script>
+(function(){
+  var m=document.getElementById('not100Popup'); if(!m) return;
+  var KEY='ift_not100_popup_closed', closed=false;
+  try{closed=sessionStorage.getItem(KEY)==='1';}catch(e){}
+  if(!closed) m.classList.add('n1-show');
+  function close(){ m.classList.remove('n1-show'); try{sessionStorage.setItem(KEY,'1');}catch(e){} }
+  document.getElementById('not100Close').addEventListener('click',close);
+  m.addEventListener('click',function(e){ if(e.target===m) close(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') close(); });
+})();
+</script>
+{% endif %}
 </body>
 </html>
