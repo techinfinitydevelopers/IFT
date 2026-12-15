@@ -24,9 +24,22 @@ _AUDIENCE_ROLES = {
 }
 
 
+def _result_audience_ids(kind):
+    """User ids of Top 100 / Top 400 (+invited) students incl. active teammates."""
+    from django.db.models import Q
+    from ai_assistant.models import AIEvaluation
+    from students.models import Student
+    from students.management.commands.send_top100_result_emails import _with_team
+    q = Q(is_top_100=True) if kind == 'top100' else (Q(is_top_400=True) | Q(submission__resubmit_invited=True))
+    sids = _with_team(AIEvaluation.objects.filter(q).values_list('submission__student_id', flat=True))
+    return Student.objects.filter(id__in=sids).values_list('user_id', flat=True)
+
+
 def _audience_for(content):
     if content.visibility == 'all':
         return User.objects.filter(profile__isnull=False)
+    if content.visibility in ('top100', 'top400'):
+        return User.objects.filter(id__in=list(_result_audience_ids(content.visibility)))
     roles = _AUDIENCE_ROLES.get(content.visibility, [])
     return User.objects.filter(profile__role__in=roles)
 

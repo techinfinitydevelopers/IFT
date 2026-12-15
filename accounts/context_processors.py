@@ -40,7 +40,7 @@ def launch_confetti(request):
         return {'launch_confetti_active': False}
 
 
-def _visibility_for_role(role):
+def _visibility_for_role(role, user=None):
     role_map = {
         'student': 'students',
         'school': 'schools',
@@ -48,7 +48,37 @@ def _visibility_for_role(role):
         'superadmin': 'admins',
     }
     vis = role_map.get(role, 'students')
-    return ['all', vis]
+    out = ['all', vis]
+    if vis == 'students' and user is not None:
+        out += student_result_audiences(user)
+    return out
+
+
+def student_result_audiences(user):
+    """Extra announcement audiences a student belongs to: 'top100' (final
+    Top 100 list) and/or 'top400' (Top 400 + resubmit-invited) — via their own
+    idea or their team leader's."""
+    try:
+        from students.models import TeamMembership, IdeaSubmission
+        student = getattr(user, 'student_profile', None)
+        if student is None:
+            return []
+        owners = {student.id}
+        m = TeamMembership.objects.filter(student=student, status='active').select_related('team').first()
+        if m:
+            lead = m.team.memberships.filter(role='leader').values_list('student_id', flat=True).first()
+            if lead:
+                owners.add(lead)
+        subs = IdeaSubmission.objects.filter(student_id__in=owners)
+        out = []
+        if subs.filter(ai_evaluation__is_top_100=True).exists():
+            out.append('top100')
+        from django.db.models import Q
+        if subs.filter(Q(ai_evaluation__is_top_400=True) | Q(resubmit_invited=True)).exists():
+            out.append('top400')
+        return out
+    except Exception:
+        return []
 
 
 def unread_notification_count(request):
@@ -59,7 +89,7 @@ def unread_notification_count(request):
             profile = getattr(request.user, 'profile', None)
             role = getattr(profile, 'role', 'student')
             read_at = getattr(profile, 'announcements_read_at', None)
-            vis = _visibility_for_role(role)
+            vis = _visibility_for_role(role, request.user)
             notif_count = Notification.objects.filter(user=request.user, is_read=False).count()
             # Only count announcements the user hasn't cleared yet.
             content_qs = Content.objects.filter(status='published', visibility__in=vis)

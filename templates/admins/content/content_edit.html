@@ -847,6 +847,8 @@
                             <option value="evaluators" {% if content.visibility == 'evaluators' %}selected{% endif %}>Evaluators Only</option>
                             <option value="schools" {% if content.visibility == 'schools' %}selected{% endif %}>Schools Only</option>
                             <option value="admins" {% if content.visibility == 'admins' %}selected{% endif %}>Admins Only</option>
+                            <option value="top100" {% if content.visibility == 'top100' %}selected{% endif %}>Top 100 Students Only</option>
+                            <option value="top400" {% if content.visibility == 'top400' %}selected{% endif %}>Top 400 Students Only</option>
                         </select>
                         <p class="field-hint mt-2">Controls who can see this content on the platform.</p>
                         <div class="mt-3" style="display:flex; align-items:center; gap:8px;">

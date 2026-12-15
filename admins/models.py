@@ -65,6 +65,8 @@ class Content(models.Model):
         ('evaluators', 'Evaluators Only'),
         ('schools', 'Schools Only'),
         ('admins', 'Admins Only'),
+        ('top100', 'Top 100 Students Only'),
+        ('top400', 'Top 400 Students Only'),
     ]
 
     content_type = models.CharField(max_length=20, choices=TYPE_CHOICES)

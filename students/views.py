@@ -357,10 +357,12 @@ def dashboard(request):
 
     # Published announcements for students
     from admins.models import Content
+    from accounts.context_processors import student_result_audiences
+    _stu_vis = ['all', 'students'] + student_result_audiences(request.user)
     announcements = Content.objects.filter(
         status='published',
         content_type='announcement',
-        visibility__in=['all', 'students']
+        visibility__in=_stu_vis
     ).order_by('-created_at')[:5]
 
     # Idea Booster Masterclass widget — latest announcement the admin flagged for it.
@@ -2383,7 +2385,7 @@ def student_announcement_detail(request, pk):
     from admins.models import Content
     from accounts.context_processors import _visibility_for_role
     role = getattr(getattr(request.user, 'profile', None), 'role', 'student')
-    vis = _visibility_for_role(role)
+    vis = _visibility_for_role(role, request.user)
     ann = get_object_or_404(
         Content, pk=pk, content_type='announcement', status='published', visibility__in=vis)
     return render(request, 'students/student_announcement_detail.html', {'ann': ann})
@@ -2403,7 +2405,7 @@ def notifications_page(request):
     from admins.models import Content
     from accounts.context_processors import _visibility_for_role
     role = getattr(getattr(request.user, 'profile', None), 'role', 'student')
-    vis = _visibility_for_role(role)
+    vis = _visibility_for_role(role, request.user)
     content_qs = Content.objects.filter(status='published', visibility__in=vis)
     # Don't show announcements posted before the user registered (match the bell dropdown).
     joined = getattr(request.user, 'date_joined', None)
